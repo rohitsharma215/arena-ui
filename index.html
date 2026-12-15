@@ -205,7 +205,7 @@
   <div id="arena-wrap">
     <canvas id="arena"></canvas>
     <div id="flash-overlay"></div>
-    <div id="hit-banner">CRITICAL HIT!</div>
+    <div id="hit-banner">CRITICAL PUNCH!</div>
   </div>
 
   <div id="quiz-panel">
@@ -232,12 +232,6 @@
     ? tg.initDataUnsafe.user.first_name
     : "Player 1";
 
-  // Load uploaded high-detail monster sprites
-  const p1Img = new Image();
-  p1Img.src = "./p1.png?v=" + Date.now();
-  const p2Img = new Image();
-  p2Img.src = "./p2.png?v=" + Date.now();
-
   const QUIZ_BANK = [
     { q: "Which mountain pass connects Kullu Valley with Lahaul and Spiti?", opts: ["Rohtang Pass", "Shipki La", "Nathu La", "Zoji La"], ans: 0 },
     { q: "What is the state animal of Himachal Pradesh?", opts: ["Musk Deer", "Snow Leopard", "Himalayan Tahr", "Red Panda"], ans: 1 },
@@ -250,12 +244,13 @@
     { q: "At what altitude is Kaza, the headquarters of Spiti, located?", opts: ["2,450 m", "3,800 m", "4,550 m", "1,900 m"], ans: 1 }
   ];
 
+  // Persistent wound coordinates relative to fighter torso center
   const BODY_PARTS = [
-    { id: "shoulder", label: "SHOULDER", ox: -18, oy: -38 },
-    { id: "chest",    label: "CHEST",    ox: 6,   oy: -12 },
-    { id: "arm",      label: "ARM",      ox: 28,  oy: 4   },
-    { id: "thigh",    label: "THIGH",    ox: -10, oy: 36  },
-    { id: "head",     label: "HEAD",     ox: 4,   oy: -68 }
+    { id: "jaw",      label: "JAW",      ox: 14,  oy: -48 },
+    { id: "chest",    label: "CHEST",    ox: 10,  oy: -4  },
+    { id: "shoulder", label: "SHOULDER", ox: -14, oy: -22 },
+    { id: "ribs",     label: "RIBS",     ox: -6,  oy: 16  },
+    { id: "temple",   label: "HEAD",     ox: 4,   oy: -56 }
   ];
 
   const MAX_HP = 5;
@@ -276,14 +271,19 @@
     availableP2Parts: [...BODY_PARTS],
     questions: [],
     currentQ: null,
-    projectile: null,
+    punchAction: null,
+    shockwaves: [],
     particles: [],
     embers: [],
     floatingTexts: [],
     p1Recoil: 0,
     p2Recoil: 0,
-    p1Lunge: 0,
-    p2Lunge: 0,
+    p1Dash: 0,
+    p2Dash: 0,
+    p1PunchSwing: 0,
+    p2PunchSwing: 0,
+    p1DazedUntil: 0,
+    p2DazedUntil: 0,
     shakeTime: 0,
     gameOver: false,
     winner: null
@@ -299,30 +299,22 @@
       gain.connect(audioCtx.destination);
       const now = audioCtx.currentTime;
 
-      if (type === "throw") {
+      if (type === "whoosh") {
         osc.type = "triangle";
-        osc.frequency.setValueAtTime(240, now);
-        osc.frequency.exponentialRampToValueAtTime(560, now + 0.16);
-        gain.gain.setValueAtTime(0.18, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.18);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
         osc.start(now);
-        osc.stop(now + 0.18);
-      } else if (type === "arrow") {
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(880, now);
-        osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
-        gain.gain.setValueAtTime(0.24, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
-        osc.start(now);
-        osc.stop(now + 0.24);
-      } else if (type === "hit") {
+        osc.stop(now + 0.2);
+      } else if (type === "punch") {
         osc.type = "square";
-        osc.frequency.setValueAtTime(140, now);
-        osc.frequency.exponentialRampToValueAtTime(36, now + 0.32);
-        gain.gain.setValueAtTime(0.32, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.34);
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(34, now + 0.34);
+        gain.gain.setValueAtTime(0.36, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.36);
         osc.start(now);
-        osc.stop(now + 0.34);
+        osc.stop(now + 0.36);
       }
     } catch (e) {}
   }
@@ -389,18 +381,40 @@
     state.floatingTexts.push({ x, y, text, color, life: 1.0 });
   }
 
-  function spawnBlood(x, y, count = 34) {
+  function spawnBlood(x, y, count = 36) {
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = 2 + Math.random() * 6.5;
+      const speed = 2.5 + Math.random() * 7;
       state.particles.push({
         x, y,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 2,
+        vy: Math.sin(angle) * speed - 2.5,
         r: 2.2 + Math.random() * 3.8,
         life: 1.0
       });
     }
+  }
+
+  function spawnShockwave(x, y, color) {
+    state.shockwaves.push({ x, y, r: 8, maxR: 62, color, life: 1.0 });
+  }
+
+  function drawStar(cx, cy, spikes, outerR, innerR, color) {
+    let rot = (Math.PI / 2) * 3;
+    let step = Math.PI / spikes;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - outerR);
+    for (let i = 0; i < spikes; i++) {
+      ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+      rot += step;
+      ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+      rot += step;
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
   }
 
   function drawColosseum(w, h, groundY, time) {
@@ -474,131 +488,379 @@
     ctx.stroke();
   }
 
-  function drawSpriteFighter(img, x, groundY, isLeft, wounds, isLoser, isWinner, recoil, lunge, time) {
+  function drawStickerOutline(drawPartsFn) {
     ctx.save();
-    const bob = isLoser ? 0 : Math.sin(time * 0.006 + (isLeft ? 0 : 1.8)) * 5;
-    const offsetX = isLeft ? (lunge - recoil) : (recoil - lunge);
+    const offsets = [
+      [-3, 0], [3, 0], [0, -3], [0, 3],
+      [-2, -2], [2, -2], [-2, 2], [2, 2]
+    ];
+    offsets.forEach(([ox, oy]) => {
+      ctx.save();
+      ctx.translate(ox, oy);
+      drawPartsFn(true);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  function drawRiggedMonster(x, groundY, isLeft, wounds, isLoser, isWinner, recoil, dash, punchSwing, isDazed, time) {
+    ctx.save();
+    const flip = isLeft ? 1 : -1;
+    const offsetX = isLeft ? (dash - recoil) : (recoil - dash);
     const drawX = x + offsetX;
 
-    // Ground shadow & blood pool
-    ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+    // Ground contact shadow planted under feet
+    ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
     ctx.beginPath();
-    ctx.ellipse(drawX, groundY, 56, 11, 0, 0, Math.PI * 2);
+    ctx.ellipse(drawX, groundY, 54, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (isLoser || wounds.length >= 2) {
+    // Persistent blood pool on floor when wounded or defeated
+    if (isLoser || wounds.length >= 1) {
+      const poolRadius = isLoser ? 84 : Math.min(54, 18 + wounds.length * 9);
       ctx.fillStyle = "rgba(153, 27, 27, 0.9)";
       ctx.beginPath();
-      ctx.ellipse(drawX, groundY, isLoser ? 82 : 36, isLoser ? 12 : 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(drawX, groundY, poolRadius, isLoser ? 11 : 6, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Power aura behind sprite
+    // Subtle battle aura behind sticker
     if (!isLoser) {
-      const aura = ctx.createRadialGradient(drawX, groundY - 85, 10, drawX, groundY - 85, 92);
-      aura.addColorStop(0, isLeft ? "rgba(239, 68, 68, 0.35)" : "rgba(59, 130, 246, 0.35)");
+      const aura = ctx.createRadialGradient(drawX, groundY - 82, 12, drawX, groundY - 82, 92);
+      aura.addColorStop(0, isLeft ? "rgba(239, 68, 68, 0.28)" : "rgba(59, 130, 246, 0.28)");
       aura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(drawX, groundY - 85, 92, 0, Math.PI * 2);
+      ctx.arc(drawX, groundY - 82, 92, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    const spriteW = 148;
-    const spriteH = 168;
+    // Independent joint angles
+    const phase = isLeft ? 0 : 1.7;
+    const breathe = isLoser ? 0 : Math.sin(time * 0.005 + phase) * 2.4;
+    const tailAngle = isLoser ? 0 : Math.sin(time * 0.008 + phase) * 0.22;
+    const headTilt = isLoser
+      ? 0.2
+      : (isDazed ? Math.sin(time * 0.025) * 0.16 : Math.sin(time * 0.0045 + phase) * 0.07 - recoil * 0.015);
+    const backArmAngle = isLoser ? 0.5 : Math.sin(time * 0.006 + phase) * 0.16 - punchSwing * 0.4;
+    const frontArmAngle = isLoser
+      ? 0.8
+      : (punchSwing > 0.05 ? -1.45 * punchSwing : Math.sin(time * 0.006 + phase + 1) * 0.14);
 
-    ctx.save();
     if (isLoser) {
-      ctx.translate(drawX, groundY - 14);
-      ctx.rotate(isLeft ? -1.48 : 1.48);
+      ctx.translate(drawX, groundY - 26);
+      ctx.rotate(isLeft ? -1.45 : 1.45);
+      ctx.scale(flip, 1);
     } else {
-      ctx.translate(drawX, groundY - spriteH / 2 + bob);
+      ctx.translate(drawX, groundY);
+      ctx.scale(flip, 1);
     }
 
-    if (img && img.complete && img.naturalWidth > 0) {
-      // Rounded battle card frame for crisp sprite presentation
+    const primaryLight = isLeft ? "#ef4444" : "#3b82f6";
+    const primaryMid = isLeft ? "#b91c1c" : "#1d4ed8";
+    const primaryDark = isLeft ? "#7f1d1d" : "#1e3a8a";
+    const accentColor = isLeft ? "#f59e0b" : "#38bdf8";
+    const armorSteel = isLeft ? "#451a03" : "#334155";
+    const armorTrim = isLeft ? "#fbbf24" : "#93c5fd";
+
+    const renderCharacterParts = (isSilhouette) => {
+      const fillOrWhite = (style) => (isSilhouette ? "#ffffff" : style);
+
+      // 1. Articulated Spiked Tail
       ctx.save();
+      ctx.translate(-26, -46 + breathe * 0.5);
+      ctx.rotate(tailAngle);
+      ctx.fillStyle = fillOrWhite(primaryDark);
       ctx.beginPath();
-      ctx.roundRect(-spriteW / 2, -spriteH / 2, spriteW, spriteH, 16);
-      ctx.clip();
-      ctx.drawImage(img, -spriteW / 2, -spriteH / 2, spriteW, spriteH);
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-48, -8, -64, -38);
+      ctx.lineTo(-50, -34);
+      ctx.lineTo(-54, -48);
+      ctx.quadraticCurveTo(-34, -22, 4, -14);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
 
-      // Glowing border around fighter
-      ctx.strokeStyle = isLeft ? "rgba(248, 113, 113, 0.65)" : "rgba(96, 165, 250, 0.65)";
-      ctx.lineWidth = 2;
+      // 2. Back Arm & Spiked Fist
+      ctx.save();
+      ctx.translate(18, -104 + breathe);
+      ctx.rotate(backArmAngle);
+      ctx.fillStyle = fillOrWhite(primaryDark);
       ctx.beginPath();
-      ctx.roundRect(-spriteW / 2, -spriteH / 2, spriteW, spriteH, 16);
-      ctx.stroke();
-    } else {
-      // Fallback silhouette while image loads
-      ctx.fillStyle = isLeft ? "#b91c1c" : "#1d4ed8";
-      ctx.beginPath();
-      ctx.roundRect(-45, -75, 90, 150, 14);
+      ctx.roundRect(-8, -4, 18, 42, 8);
       ctx.fill();
+      // Heavy Spiked Knuckle Fist
+      ctx.fillStyle = fillOrWhite(armorSteel);
+      ctx.beginPath();
+      ctx.roundRect(-11, 28, 24, 20, 7);
+      ctx.fill();
+      ctx.fillStyle = fillOrWhite("#f8fafc");
+      [-6, 1, 8].forEach(sx => {
+        ctx.beginPath();
+        ctx.moveTo(sx, 48);
+        ctx.lineTo(sx + 2, 54);
+        ctx.lineTo(sx + 5, 48);
+        ctx.fill();
+      });
+      ctx.restore();
+
+      // 3. Planted Muscular Legs & Armored Greaves
+      ctx.fillStyle = fillOrWhite(primaryDark);
+      ctx.beginPath();
+      ctx.roundRect(-24, -56, 22, 52, 8);
+      ctx.fill();
+      ctx.fillStyle = fillOrWhite(armorSteel);
+      ctx.beginPath();
+      ctx.roundRect(-26, -28, 25, 24, 6);
+      ctx.fill();
+
+      ctx.fillStyle = fillOrWhite(primaryMid);
+      ctx.beginPath();
+      ctx.roundRect(4, -54, 24, 50, 8);
+      ctx.fill();
+      ctx.fillStyle = fillOrWhite(armorSteel);
+      ctx.beginPath();
+      ctx.roundRect(3, -26, 26, 22, 6);
+      ctx.fill();
+
+      ctx.fillStyle = fillOrWhite("#f8fafc");
+      [-24, -14, 18, 26].forEach(cx => {
+        ctx.beginPath();
+        ctx.moveTo(cx, -5);
+        ctx.lineTo(cx + 8, 0);
+        ctx.lineTo(cx, 0);
+        ctx.fill();
+      });
+
+      // 4. Torso, Dorsal Spikes & Chest Plate
+      ctx.save();
+      ctx.translate(0, -84 + breathe);
+
+      ctx.fillStyle = fillOrWhite(accentColor);
+      [[-24, -28, -50, -36, -30, -10], [-30, -4, -56, -6, -32, 14]].forEach(pts => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0], pts[1]);
+        ctx.lineTo(pts[2], pts[3]);
+        ctx.lineTo(pts[4], pts[5]);
+        ctx.fill();
+      });
+
+      const torsoGrad = ctx.createLinearGradient(-30, -38, 34, 38);
+      torsoGrad.addColorStop(0, primaryLight);
+      torsoGrad.addColorStop(0.6, primaryMid);
+      torsoGrad.addColorStop(1, primaryDark);
+      ctx.fillStyle = fillOrWhite(torsoGrad);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 34, 42, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = fillOrWhite(isLeft ? "#fca5a5" : armorSteel);
+      ctx.beginPath();
+      ctx.ellipse(11, 2, 18, 27, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (!isSilhouette) {
+        ctx.strokeStyle = armorTrim;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -4); ctx.lineTo(24, -4);
+        ctx.moveTo(2, 10); ctx.lineTo(22, 10);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = fillOrWhite("#1e293b");
+      ctx.fillRect(-30, 30, 60, 10);
+      ctx.fillStyle = fillOrWhite(armorTrim);
+      ctx.beginPath();
+      ctx.arc(10, 35, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 5. Articulated Head, Horns & Glowing Eyes
+      ctx.save();
+      ctx.translate(6, -134 + breathe);
+      ctx.rotate(headTilt);
+
+      ctx.fillStyle = fillOrWhite("#cbd5e1");
+      ctx.beginPath();
+      ctx.moveTo(4, -16);
+      ctx.quadraticCurveTo(22, -36, 16, -48);
+      ctx.quadraticCurveTo(8, -32, -2, -18);
+      ctx.fill();
+
+      ctx.fillStyle = fillOrWhite(primaryLight);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 24, 21, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = fillOrWhite(primaryMid);
+      ctx.beginPath();
+      ctx.roundRect(6, -4, 22, 16, 6);
+      ctx.fill();
+
+      ctx.fillStyle = fillOrWhite("#ffffff");
+      ctx.beginPath();
+      ctx.moveTo(18, 12); ctx.lineTo(21, 18); ctx.lineTo(24, 12);
+      ctx.moveTo(11, 12); ctx.lineTo(14, 17); ctx.lineTo(17, 12);
+      ctx.fill();
+
+      ctx.fillStyle = fillOrWhite("#f8fafc");
+      ctx.beginPath();
+      ctx.moveTo(-8, -14);
+      ctx.quadraticCurveTo(-24, -36, -14, -52);
+      ctx.quadraticCurveTo(-2, -34, 2, -16);
+      ctx.fill();
+
+      if (!isSilhouette) {
+        if (isLoser) {
+          ctx.strokeStyle = "#090d16";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(6, -8); ctx.lineTo(14, 0);
+          ctx.moveTo(14, -8); ctx.lineTo(6, 0);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = isLeft ? "#fef08a" : "#7dd3fc";
+          ctx.shadowColor = isLeft ? "#facc15" : "#38bdf8";
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.ellipse(11, -4, 5.5, 3.2, -0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+      }
+      ctx.restore();
+
+      // 6. Articulated Front Punching Arm + Heavy Spiked Gauntlet (no weapons)
+      ctx.save();
+      ctx.translate(-8, -104 + breathe);
+      ctx.rotate(frontArmAngle);
+
+      // Shoulder pauldron
+      ctx.fillStyle = fillOrWhite(armorSteel);
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, Math.PI * 0.85, Math.PI * 2.15);
+      ctx.fill();
+      if (!isSilhouette) {
+        ctx.strokeStyle = armorTrim;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Upper arm
+      ctx.fillStyle = fillOrWhite(primaryLight);
+      ctx.beginPath();
+      ctx.roundRect(-9, 2, 20, 32, 8);
+      ctx.fill();
+
+      // Forearm & Massive Spiked Fist
+      ctx.save();
+      ctx.translate(2, 30);
+      ctx.rotate(punchSwing > 0.05 ? 0.15 : -0.55);
+      ctx.fillStyle = fillOrWhite(primaryMid);
+      ctx.beginPath();
+      ctx.roundRect(-8, 0, 18, 28, 7);
+      ctx.fill();
+
+      // Heavy Spiked Fist
+      ctx.fillStyle = fillOrWhite(armorSteel);
+      ctx.beginPath();
+      ctx.roundRect(-11, 20, 26, 22, 8);
+      ctx.fill();
+      if (!isSilhouette) {
+        ctx.strokeStyle = armorTrim;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Knuckle spikes
+      ctx.fillStyle = fillOrWhite("#f8fafc");
+      [-6, 1, 8].forEach(sx => {
+        ctx.beginPath();
+        ctx.moveTo(sx, 42);
+        ctx.lineTo(sx + 2.5, 50);
+        ctx.lineTo(sx + 5, 42);
+        ctx.fill();
+      });
+      ctx.restore();
+      ctx.restore();
+    };
+
+    // Draw clean die-cut white sticker outline and articulated monster
+    drawStickerOutline(renderCharacterParts);
+    renderCharacterParts(false);
+
+    // Spinning stars over head when punched/dazed
+    if (isDazed && !isLoser) {
+      const orbitY = -168 + breathe;
+      for (let s = 0; s < 3; s++) {
+        const angle = time * 0.012 + (s * Math.PI * 2) / 3;
+        const sx = 6 + Math.cos(angle) * 26;
+        const sy = orbitY + Math.sin(angle) * 7;
+        drawStar(sx, sy, 5, 7, 3.2, "#fde047");
+      }
     }
 
-    // Winner Crown
+    // Winner Crown above head
     if (isWinner) {
       ctx.fillStyle = "#facc15";
       ctx.beginPath();
-      ctx.moveTo(-18, -spriteH / 2 - 4);
-      ctx.lineTo(-10, -spriteH / 2 - 24);
-      ctx.lineTo(0, -spriteH / 2 - 10);
-      ctx.lineTo(10, -spriteH / 2 - 24);
-      ctx.lineTo(18, -spriteH / 2 - 4);
+      ctx.moveTo(-12, -166 + breathe);
+      ctx.lineTo(-6, -184 + breathe);
+      ctx.lineTo(4, -172 + breathe);
+      ctx.lineTo(14, -184 + breathe);
+      ctx.lineTo(20, -166 + breathe);
       ctx.closePath();
       ctx.fill();
     }
 
-    // Persistent Wounds & Dripping Blood on Sprite
-    wounds.forEach(w => {
-      ctx.strokeStyle = "#450a0a";
-      ctx.lineWidth = 4;
+    // Persistent wounds, bruises & dripping blood that remain until the match ends
+    wounds.forEach((w, idx) => {
+      const wy = -84 + w.oy;
+
+      // Dark red bruise & claw gash
+      ctx.fillStyle = "rgba(127, 29, 29, 0.72)";
       ctx.beginPath();
-      ctx.moveTo(w.ox - 10, w.oy - 8);
-      ctx.lineTo(w.ox + 10, w.oy + 8);
-      ctx.moveTo(w.ox + 8, w.oy - 8);
-      ctx.lineTo(w.ox - 8, w.oy + 8);
+      ctx.ellipse(w.ox, wy, 12, 9, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#450a0a";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(w.ox - 8, wy - 7);
+      ctx.lineTo(w.ox + 8, wy + 7);
+      ctx.moveTo(w.ox + 7, wy - 7);
+      ctx.lineTo(w.ox - 7, wy + 7);
       ctx.stroke();
 
-      const drip = (Math.sin(time * 0.007 + w.oy) + 1) * 6;
+      // Continuous dripping blood drop from each persistent wound
+      const drip = ((time * 0.025 + idx * 11) % 18);
       ctx.fillStyle = "#ef4444";
       ctx.beginPath();
-      ctx.arc(w.ox, w.oy + 10 + drip, 3, 0, Math.PI * 2);
+      ctx.arc(w.ox, wy + 6 + drip, 2.8, 0, Math.PI * 2);
       ctx.fill();
     });
 
     ctx.restore();
-    ctx.restore();
   }
 
-  function launchProjectile(type, fromLeft, targetPart, isCrit, onImpact) {
+  function performPunchAttack(fromLeft, isCrit, isFeint, onImpact) {
     const w = canvas.width / window.devicePixelRatio;
     const h = canvas.height / window.devicePixelRatio;
     const groundY = h - 26;
-    const startX = fromLeft ? w * 0.25 : w * 0.75;
-    const startY = groundY - 85;
-    const endBaseX = fromLeft ? w * 0.75 : w * 0.25;
-    const endX = endBaseX + (fromLeft ? -targetPart.ox : targetPart.ox);
-    const endY = groundY - 85 + targetPart.oy;
+    const maxDash = isFeint ? w * 0.22 : w * 0.38;
 
-    if (fromLeft) state.p1Lunge = 22;
-    else state.p2Lunge = 22;
+    playSound("whoosh");
 
-    playSound(type === "arrow" ? "arrow" : "throw");
-
-    state.projectile = {
-      type,
+    state.punchAction = {
       fromLeft,
       isCrit,
-      x: startX,
-      y: startY,
-      startX,
-      startY,
-      endX,
-      endY,
+      isFeint,
+      maxDash,
       progress: 0,
+      impactTriggered: false,
+      impactX: fromLeft ? w * 0.72 : w * 0.28,
+      impactY: groundY - 95,
       onImpact
     };
   }
@@ -636,10 +898,9 @@
     updateHUD();
     document.getElementById("question-box").style.display = "none";
     document.getElementById("status-msg").style.display = "block";
-    document.getElementById("status-msg").textContent = `⚔️ ${state.p2Name} attacks! Answer fast to counter!`;
+    document.getElementById("status-msg").textContent = `👊 ${state.p2Name} charges in! Answer fast to counter-punch!`;
 
-    const dummyTarget = { ox: 0, oy: 0 };
-    launchProjectile("axe", false, dummyTarget, false, () => {
+    performPunchAttack(false, false, true, () => {
       presentQuestion();
     });
   }
@@ -684,22 +945,24 @@
       const randIdx = Math.floor(Math.random() * pool.length);
       const hitPart = pool.splice(randIdx, 1)[0];
 
-      launchProjectile("arrow", true, hitPart, isCrit, (impactX, impactY) => {
-        playSound("hit");
+      performPunchAttack(true, isCrit, false, (impactX, impactY) => {
+        playSound("punch");
         triggerHaptic("heavy");
         flashScreen();
         state.p2Hp = Math.max(0, state.p2Hp - damage);
         state.p2Wounds.push(hitPart);
-        state.p2Recoil = 22;
+        state.p2Recoil = 24;
+        state.p2DazedUntil = performance.now() + 2400;
         state.shakeTime = 18;
-        spawnBlood(impactX, impactY, isCrit ? 45 : 30);
+        spawnShockwave(impactX, impactY, isCrit ? "#fde047" : "#f87171");
+        spawnBlood(impactX, impactY, isCrit ? 48 : 34);
         addFloatingText(
           impactX,
-          impactY - 25,
-          isCrit ? `-${damage} HP CRITICAL!` : `-${damage} HP`,
+          impactY - 30,
+          isCrit ? `-${damage} HP MEGA PUNCH!` : `-${damage} HP`,
           "#facc15"
         );
-        showHitBanner(isCrit ? `🔥 FIRE ARROW CRIT ON ${hitPart.label}!` : `DIRECT HIT ON ${hitPart.label}!`);
+        showHitBanner(isCrit ? `💥 CRITICAL PUNCH TO ${hitPart.label}!` : `👊 HEAVY PUNCH TO ${hitPart.label}!`);
         advanceBattle();
       });
     } else {
@@ -711,17 +974,19 @@
       const randIdx = Math.floor(Math.random() * pool.length);
       const hitPart = pool.splice(randIdx, 1)[0];
 
-      launchProjectile("axe", false, hitPart, false, (impactX, impactY) => {
-        playSound("hit");
+      performPunchAttack(false, false, false, (impactX, impactY) => {
+        playSound("punch");
         triggerHaptic("medium");
         flashScreen();
         state.p1Hp = Math.max(0, state.p1Hp - 1);
         state.p1Wounds.push(hitPart);
-        state.p1Recoil = 22;
+        state.p1Recoil = 24;
+        state.p1DazedUntil = performance.now() + 2400;
         state.shakeTime = 16;
-        spawnBlood(impactX, impactY, 32);
-        addFloatingText(impactX, impactY - 25, "-1 HP", "#f87171");
-        showHitBanner(selectedIdx === -1 ? "TIME UP! ENEMY AXE HIT!" : `ENEMY HIT YOUR ${hitPart.label}!`);
+        spawnShockwave(impactX, impactY, "#60a5fa");
+        spawnBlood(impactX, impactY, 34);
+        addFloatingText(impactX, impactY - 30, "-1 HP", "#f87171");
+        showHitBanner(selectedIdx === -1 ? "TIME UP! ENEMY PUNCHED YOU!" : `👊 ENEMY HIT YOUR ${hitPart.label}!`);
         advanceBattle();
       });
     }
@@ -743,12 +1008,12 @@
     state.round += 1;
     setTimeout(() => {
       startRound();
-    }, 1250);
+    }, 1350);
   }
 
   function shareChallenge() {
     const shareText = encodeURIComponent(
-      `⚔️ I just fought in the 1v1 Monster Quiz Battle Arena (${state.p1Hp} HP left)! Can you beat my score?`
+      `👊 I just fought in the 1v1 Monster Quiz Battle Arena (${state.p1Hp} HP left)! Can you beat my score?`
     );
     const appUrl = encodeURIComponent("https://t.me/Test_HPGKQuizArenaBot/arena");
     const tgShare = `https://t.me/share/url?url=${appUrl}&text=${shareText}`;
@@ -774,8 +1039,38 @@
 
     if (state.p1Recoil > 0) state.p1Recoil *= 0.82;
     if (state.p2Recoil > 0) state.p2Recoil *= 0.82;
-    if (state.p1Lunge > 0) state.p1Lunge *= 0.82;
-    if (state.p2Lunge > 0) state.p2Lunge *= 0.82;
+
+    // Update dash & punch swing animation
+    if (state.punchAction) {
+      const pa = state.punchAction;
+      pa.progress += 0.055;
+      const t = Math.min(1, pa.progress);
+      // Forward dash up to 0.5, then return back to 1.0
+      const curve = t < 0.5 ? (t * 2) : (1 - (t - 0.5) * 2);
+      const currentDash = pa.maxDash * curve;
+      const swing = t < 0.65 ? Math.sin((t / 0.65) * Math.PI) : 0;
+
+      if (pa.fromLeft) {
+        state.p1Dash = currentDash;
+        state.p1PunchSwing = swing;
+      } else {
+        state.p2Dash = currentDash;
+        state.p2PunchSwing = swing;
+      }
+
+      if (t >= 0.5 && !pa.impactTriggered) {
+        pa.impactTriggered = true;
+        if (pa.onImpact) pa.onImpact(pa.impactX, pa.impactY);
+      }
+
+      if (t >= 1) {
+        state.p1Dash = 0;
+        state.p2Dash = 0;
+        state.p1PunchSwing = 0;
+        state.p2PunchSwing = 0;
+        state.punchAction = null;
+      }
+    }
 
     const groundY = h - 26;
     drawColosseum(w, h, groundY, time);
@@ -784,62 +1079,35 @@
     const p2Loser = state.gameOver && state.winner !== state.p2Name;
     const p1Winner = state.gameOver && state.winner === state.p1Name;
     const p2Winner = state.gameOver && state.winner === state.p2Name;
+    const p1Dazed = time < state.p1DazedUntil;
+    const p2Dazed = time < state.p2DazedUntil;
 
-    drawSpriteFighter(p1Img, w * 0.25, groundY, true, state.p1Wounds, p1Loser, p1Winner, state.p1Recoil, state.p1Lunge, time);
-    drawSpriteFighter(p2Img, w * 0.75, groundY, false, state.p2Wounds, p2Loser, p2Winner, state.p2Recoil, state.p2Lunge, time);
+    drawRiggedMonster(w * 0.25, groundY, true, state.p1Wounds, p1Loser, p1Winner, state.p1Recoil, state.p1Dash, state.p1PunchSwing, p1Dazed, time);
+    drawRiggedMonster(w * 0.75, groundY, false, state.p2Wounds, p2Loser, p2Winner, state.p2Recoil, state.p2Dash, state.p2PunchSwing, p2Dazed, time);
 
-    if (state.projectile) {
-      const p = state.projectile;
-      p.progress += 0.08;
-      const t = Math.min(1, p.progress);
-      p.x = p.startX + (p.endX - p.startX) * t;
-      p.y = p.startY + (p.endY - p.startY) * t - Math.sin(t * Math.PI) * 48;
-
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      if (p.type === "arrow") {
-        ctx.rotate(p.fromLeft ? 0 : Math.PI);
-        if (p.isCrit) {
-          ctx.shadowColor = "#f97316";
-          ctx.shadowBlur = 14;
-        }
-        ctx.strokeStyle = p.isCrit ? "#fde047" : "#facc15";
-        ctx.lineWidth = p.isCrit ? 4.5 : 3.5;
+    // Draw punch shockwaves
+    state.shockwaves.forEach(sw => {
+      sw.r += 3.5;
+      sw.life -= 0.06;
+      if (sw.life > 0) {
+        ctx.save();
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = sw.life;
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.moveTo(-24, 0);
-        ctx.lineTo(20, 0);
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = p.isCrit ? "#f97316" : "#ef4444";
-        ctx.beginPath();
-        ctx.moveTo(26, 0);
-        ctx.lineTo(12, -7);
-        ctx.lineTo(12, 7);
-        ctx.fill();
-      } else {
-        ctx.rotate(time * 0.035);
-        ctx.fillStyle = "#94a3b8";
-        ctx.fillRect(-4, -17, 8, 34);
-        ctx.fillStyle = "#ef4444";
-        ctx.beginPath();
-        ctx.arc(0, -11, 12, 0, Math.PI);
-        ctx.fill();
+        ctx.restore();
       }
-      ctx.restore();
+    });
+    state.shockwaves = state.shockwaves.filter(sw => sw.life > 0);
 
-      if (t >= 1) {
-        const impactX = p.endX;
-        const impactY = p.endY;
-        const cb = p.onImpact;
-        state.projectile = null;
-        if (cb) cb(impactX, impactY);
-      }
-    }
-
+    // Draw flying blood drops
     state.particles.forEach(pt => {
       pt.x += pt.vx;
       pt.y += pt.vy;
-      pt.vy += 0.28;
-      pt.life -= 0.032;
+      pt.vy += 0.3;
+      pt.life -= 0.03;
       if (pt.life > 0) {
         ctx.fillStyle = `rgba(220, 38, 38, ${pt.life})`;
         ctx.beginPath();
@@ -849,6 +1117,7 @@
     });
     state.particles = state.particles.filter(pt => pt.life > 0);
 
+    // Draw floating damage numbers
     state.floatingTexts.forEach(ft => {
       ft.y -= 1.1;
       ft.life -= 0.022;
@@ -883,14 +1152,19 @@
       availableP2Parts: [...BODY_PARTS],
       questions: shuffled,
       currentQ: null,
-      projectile: null,
+      punchAction: null,
+      shockwaves: [],
       particles: [],
       embers: state.embers,
       floatingTexts: [],
       p1Recoil: 0,
       p2Recoil: 0,
-      p1Lunge: 0,
-      p2Lunge: 0,
+      p1Dash: 0,
+      p2Dash: 0,
+      p1PunchSwing: 0,
+      p2PunchSwing: 0,
+      p1DazedUntil: 0,
+      p2DazedUntil: 0,
       shakeTime: 0,
       gameOver: false,
       winner: null
