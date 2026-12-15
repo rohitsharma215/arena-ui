@@ -40,7 +40,7 @@
       border: 1.5px solid #475569;
       box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
     }
-    .hp-fill { height: 100%; transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+    .hp-fill { height: 100%; transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
     #p1-hp { background: linear-gradient(90deg, #991b1b, #ef4444, #fca5a5); width: 100%; }
     #p2-hp { background: linear-gradient(90deg, #93c5fd, #3b82f6, #1d4ed8); width: 100%; float: right; }
     #center-hud {
@@ -197,7 +197,7 @@
       <div id="combo-badge"></div>
     </div>
     <div class="fighter-hud right">
-      <div class="fighter-name p2-text" id="p2-label">Arena Bot (5 HP)</div>
+      <div class="fighter-name p2-text" id="p2-label">Shadow Titan (5 HP)</div>
       <div class="hp-track"><div class="hp-fill" id="p2-hp"></div></div>
     </div>
   </div>
@@ -232,6 +232,12 @@
     ? tg.initDataUnsafe.user.first_name
     : "Player 1";
 
+  // Load uploaded high-detail monster sprites
+  const p1Img = new Image();
+  p1Img.src = "./p1.png?v=" + Date.now();
+  const p2Img = new Image();
+  p2Img.src = "./p2.png?v=" + Date.now();
+
   const QUIZ_BANK = [
     { q: "Which mountain pass connects Kullu Valley with Lahaul and Spiti?", opts: ["Rohtang Pass", "Shipki La", "Nathu La", "Zoji La"], ans: 0 },
     { q: "What is the state animal of Himachal Pradesh?", opts: ["Musk Deer", "Snow Leopard", "Himalayan Tahr", "Red Panda"], ans: 1 },
@@ -241,15 +247,15 @@
     { q: "Which town in Himachal Pradesh is called 'Mini Switzerland'?", opts: ["Manali", "Khajjiar", "Dalhousie", "Kasauli"], ans: 1 },
     { q: "Great Himalayan National Park is situated in which district?", opts: ["Kullu", "Shimla", "Kangra", "Solan"], ans: 0 },
     { q: "Which lake in Himachal Pradesh is famous for floating islands?", opts: ["Prashar Lake", "Rewalsar Lake", "Dal Lake", "Nako Lake"], ans: 1 },
-    { q: "At what altitude is Kaza, the sub-divisional headquarters of Spiti, located?", opts: ["2,450 m", "3,800 m", "4,550 m", "1,900 m"], ans: 1 }
+    { q: "At what altitude is Kaza, the headquarters of Spiti, located?", opts: ["2,450 m", "3,800 m", "4,550 m", "1,900 m"], ans: 1 }
   ];
 
   const BODY_PARTS = [
-    { id: "shoulder", label: "SHOULDER", ox: -24, oy: -42 },
-    { id: "chest",    label: "CHEST",    ox: 10,  oy: -10 },
-    { id: "arm",      label: "ARM",      ox: 38,  oy: 4   },
-    { id: "thigh",    label: "THIGH",    ox: -12, oy: 48  },
-    { id: "head",     label: "HEAD",     ox: 6,   oy: -76 }
+    { id: "shoulder", label: "SHOULDER", ox: -18, oy: -38 },
+    { id: "chest",    label: "CHEST",    ox: 6,   oy: -12 },
+    { id: "arm",      label: "ARM",      ox: 28,  oy: 4   },
+    { id: "thigh",    label: "THIGH",    ox: -10, oy: 36  },
+    { id: "head",     label: "HEAD",     ox: 4,   oy: -68 }
   ];
 
   const MAX_HP = 5;
@@ -276,6 +282,8 @@
     floatingTexts: [],
     p1Recoil: 0,
     p2Recoil: 0,
+    p1Lunge: 0,
+    p2Lunge: 0,
     shakeTime: 0,
     gameOver: false,
     winner: null
@@ -283,38 +291,40 @@
 
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   function playSound(type) {
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    const now = audioCtx.currentTime;
+    try {
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
 
-    if (type === "throw") {
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(240, now);
-      osc.frequency.exponentialRampToValueAtTime(560, now + 0.16);
-      gain.gain.setValueAtTime(0.18, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
-      osc.start(now);
-      osc.stop(now + 0.18);
-    } else if (type === "arrow") {
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(880, now);
-      osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
-      gain.gain.setValueAtTime(0.24, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
-      osc.start(now);
-      osc.stop(now + 0.24);
-    } else if (type === "hit") {
-      osc.type = "square";
-      osc.frequency.setValueAtTime(140, now);
-      osc.frequency.exponentialRampToValueAtTime(36, now + 0.32);
-      gain.gain.setValueAtTime(0.32, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.34);
-      osc.start(now);
-      osc.stop(now + 0.34);
-    }
+      if (type === "throw") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(560, now + 0.16);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } else if (type === "arrow") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      } else if (type === "hit") {
+        osc.type = "square";
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(36, now + 0.32);
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.34);
+        osc.start(now);
+        osc.stop(now + 0.34);
+      }
+    } catch (e) {}
   }
 
   function triggerHaptic(style) {
@@ -335,8 +345,7 @@
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
 
-  // Initialize floating arena fire embers
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < 30; i++) {
     state.embers.push({
       x: Math.random() * 400,
       y: Math.random() * 400,
@@ -395,7 +404,6 @@
   }
 
   function drawColosseum(w, h, groundY, time) {
-    // Deep twilight sky gradient
     const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
     skyGrad.addColorStop(0, "#090617");
     skyGrad.addColorStop(0.55, "#1e1136");
@@ -403,7 +411,6 @@
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, w, groundY);
 
-    // Distant colosseum arches
     ctx.fillStyle = "rgba(15, 10, 30, 0.75)";
     const archCount = 5;
     const archW = w / archCount;
@@ -420,45 +427,26 @@
       ctx.fillStyle = "rgba(15, 10, 30, 0.75)";
     }
 
-    // Two blazing arena braziers
-    [w * 0.12, w * 0.88].forEach((bx, idx) => {
+    [w * 0.1, w * 0.9].forEach((bx, idx) => {
       ctx.fillStyle = "#334155";
-      ctx.fillRect(bx - 10, groundY - 58, 20, 58);
-      ctx.fillStyle = "#1e293b";
-      ctx.beginPath();
-      ctx.moveTo(bx - 16, groundY - 58);
-      ctx.lineTo(bx + 16, groundY - 58);
-      ctx.lineTo(bx + 10, groundY - 46);
-      ctx.lineTo(bx - 10, groundY - 46);
-      ctx.closePath();
-      ctx.fill();
-
-      // Flickering flame
+      ctx.fillRect(bx - 9, groundY - 56, 18, 56);
       const flicker = Math.sin(time * 0.015 + idx * 3) * 5;
-      const glow = ctx.createRadialGradient(bx, groundY - 72, 2, bx, groundY - 72, 42);
+      const glow = ctx.createRadialGradient(bx, groundY - 70, 2, bx, groundY - 70, 40);
       glow.addColorStop(0, "rgba(251, 146, 60, 0.55)");
       glow.addColorStop(1, "rgba(251, 146, 60, 0)");
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(bx, groundY - 72, 42, 0, Math.PI * 2);
+      ctx.arc(bx, groundY - 70, 40, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#f97316";
       ctx.beginPath();
-      ctx.moveTo(bx - 12, groundY - 58);
-      ctx.quadraticCurveTo(bx - 6, groundY - 88 + flicker, bx, groundY - 96 - flicker);
-      ctx.quadraticCurveTo(bx + 6, groundY - 88 - flicker, bx + 12, groundY - 58);
-      ctx.fill();
-
-      ctx.fillStyle = "#fde047";
-      ctx.beginPath();
-      ctx.moveTo(bx - 6, groundY - 58);
-      ctx.quadraticCurveTo(bx, groundY - 80, bx, groundY - 84 + flicker * 0.5);
-      ctx.quadraticCurveTo(bx, groundY - 80, bx + 6, groundY - 58);
+      ctx.moveTo(bx - 11, groundY - 56);
+      ctx.quadraticCurveTo(bx - 5, groundY - 86 + flicker, bx, groundY - 94 - flicker);
+      ctx.quadraticCurveTo(bx + 5, groundY - 86 - flicker, bx + 11, groundY - 56);
       ctx.fill();
     });
 
-    // Floating embers
     state.embers.forEach(e => {
       e.y -= e.vy;
       e.x += Math.sin(time * 0.003 + e.y * 0.05) * 0.4;
@@ -472,7 +460,6 @@
       ctx.fill();
     });
 
-    // Stone battle floor
     const floorGrad = ctx.createLinearGradient(0, groundY, 0, h);
     floorGrad.addColorStop(0, "#1e293b");
     floorGrad.addColorStop(1, "#090d16");
@@ -487,180 +474,84 @@
     ctx.stroke();
   }
 
-  function drawMonster(x, y, isLeft, wounds, isLoser, isWinner, recoil, time) {
+  function drawSpriteFighter(img, x, groundY, isLeft, wounds, isLoser, isWinner, recoil, lunge, time) {
     ctx.save();
     const bob = isLoser ? 0 : Math.sin(time * 0.006 + (isLeft ? 0 : 1.8)) * 5;
-    const flip = isLeft ? 1 : -1;
-    const recoilOffset = isLeft ? -recoil : recoil;
+    const offsetX = isLeft ? (lunge - recoil) : (recoil - lunge);
+    const drawX = x + offsetX;
 
     // Ground shadow & blood pool
-    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
     ctx.beginPath();
-    ctx.ellipse(x + recoilOffset, y + 96, 48, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(drawX, groundY, 56, 11, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (isLoser || wounds.length >= 2) {
-      ctx.fillStyle = "rgba(127, 29, 29, 0.9)";
+      ctx.fillStyle = "rgba(153, 27, 27, 0.9)";
       ctx.beginPath();
-      ctx.ellipse(x, y + 96, isLoser ? 78 : 34, isLoser ? 11 : 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(drawX, groundY, isLoser ? 82 : 36, isLoser ? 12 : 6, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    if (isLoser) {
-      ctx.translate(x, y + 74);
-      ctx.rotate(isLeft ? -1.48 : 1.48);
-      ctx.scale(flip, 1);
-    } else {
-      ctx.translate(x + recoilOffset, y + bob);
-      ctx.scale(flip, 1);
-    }
-
-    // Power aura glow
+    // Power aura behind sprite
     if (!isLoser) {
-      const aura = ctx.createRadialGradient(0, 0, 15, 0, 0, 82);
-      aura.addColorStop(0, isLeft ? "rgba(239, 68, 68, 0.25)" : "rgba(59, 130, 246, 0.25)");
+      const aura = ctx.createRadialGradient(drawX, groundY - 85, 10, drawX, groundY - 85, 92);
+      aura.addColorStop(0, isLeft ? "rgba(239, 68, 68, 0.35)" : "rgba(59, 130, 246, 0.35)");
       aura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, 82, 0, Math.PI * 2);
+      ctx.arc(drawX, groundY - 85, 92, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    const bodyGrad = ctx.createLinearGradient(-35, -60, 40, 60);
-    if (isLeft) {
-      bodyGrad.addColorStop(0, "#ef4444");
-      bodyGrad.addColorStop(0.5, "#b91c1c");
-      bodyGrad.addColorStop(1, "#450a0a");
-    } else {
-      bodyGrad.addColorStop(0, "#3b82f6");
-      bodyGrad.addColorStop(0.5, "#1d4ed8");
-      bodyGrad.addColorStop(1, "#172554");
-    }
-    const darkShade = isLeft ? "#7f1d1d" : "#1e3a8a";
-    const chestPlate = isLeft ? "#fca5a5" : "#93c5fd";
+    const spriteW = 148;
+    const spriteH = 168;
 
-    // Spiked Tail
-    const tailWag = isLoser ? 0 : Math.sin(time * 0.009) * 7;
-    ctx.fillStyle = darkShade;
-    ctx.beginPath();
-    ctx.moveTo(-32, 42);
-    ctx.quadraticCurveTo(-84, 28 + tailWag, -94, 2 + tailWag);
-    ctx.quadraticCurveTo(-68, 18, -36, 22);
-    ctx.fill();
-
-    // Jagged Dorsal Spikes
-    ctx.fillStyle = isLeft ? "#f59e0b" : "#38bdf8";
-    [[-28, -44, -56, -52, -36, -24], [-36, -16, -64, -18, -40, 4], [-34, 12, -58, 14, -36, 30]].forEach(pts => {
-      ctx.beginPath();
-      ctx.moveTo(pts[0], pts[1]);
-      ctx.lineTo(pts[2], pts[3]);
-      ctx.lineTo(pts[4], pts[5]);
-      ctx.fill();
-    });
-
-    // Muscular Legs & Claws
-    ctx.fillStyle = darkShade;
-    ctx.beginPath();
-    ctx.roundRect(-28, 34, 22, 54, 8);
-    ctx.fill();
-    ctx.fillStyle = bodyGrad;
-    ctx.beginPath();
-    ctx.roundRect(4, 34, 22, 54, 8);
-    ctx.fill();
-
-    // Claws on feet
-    ctx.fillStyle = "#e2e8f0";
-    [22, 28].forEach(cx => {
-      ctx.beginPath();
-      ctx.moveTo(cx, 84);
-      ctx.lineTo(cx + 8, 90);
-      ctx.lineTo(cx, 92);
-      ctx.fill();
-    });
-
-    // Broad Muscular Torso
-    ctx.fillStyle = bodyGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, 6, 42, 48, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Armored Chest / Abs
-    ctx.fillStyle = chestPlate;
-    ctx.beginPath();
-    ctx.ellipse(13, 10, 22, 33, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Muscle striations on chest
-    ctx.strokeStyle = darkShade;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(2, 6); ctx.lineTo(28, 6);
-    ctx.moveTo(4, 20); ctx.lineTo(26, 20);
-    ctx.stroke();
-
-    // Shoulder Pauldron & Forearm
-    ctx.fillStyle = isLeft ? "#991b1b" : "#334155";
-    ctx.beginPath();
-    ctx.arc(14, -16, 17, Math.PI, 0.2);
-    ctx.fill();
-
-    ctx.fillStyle = darkShade;
-    ctx.beginPath();
-    ctx.moveTo(16, -10);
-    ctx.lineTo(54, 4);
-    ctx.lineTo(42, 20);
-    ctx.lineTo(10, 8);
-    ctx.fill();
-
-    // Fierce Head, Jaw & Curved Horns
-    ctx.fillStyle = bodyGrad;
-    ctx.beginPath();
-    ctx.ellipse(6, -58, 29, 24, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Curved Horns
-    ctx.fillStyle = "#f1f5f9";
-    ctx.beginPath();
-    ctx.moveTo(-6, -76);
-    ctx.quadraticCurveTo(-24, -96, -16, -110);
-    ctx.quadraticCurveTo(-4, -92, 6, -78);
-    ctx.fill();
-
-    // Fangs
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.moveTo(24, -48); ctx.lineTo(28, -40); ctx.lineTo(31, -48);
-    ctx.fill();
-
-    // Glowing Eye
+    ctx.save();
     if (isLoser) {
-      ctx.strokeStyle = "#090d16";
-      ctx.lineWidth = 3.5;
+      ctx.translate(drawX, groundY - 14);
+      ctx.rotate(isLeft ? -1.48 : 1.48);
+    } else {
+      ctx.translate(drawX, groundY - spriteH / 2 + bob);
+    }
+
+    if (img && img.complete && img.naturalWidth > 0) {
+      // Rounded battle card frame for crisp sprite presentation
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(8, -66); ctx.lineTo(18, -56);
-      ctx.moveTo(18, -66); ctx.lineTo(8, -56);
+      ctx.roundRect(-spriteW / 2, -spriteH / 2, spriteW, spriteH, 16);
+      ctx.clip();
+      ctx.drawImage(img, -spriteW / 2, -spriteH / 2, spriteW, spriteH);
+      ctx.restore();
+
+      // Glowing border around fighter
+      ctx.strokeStyle = isLeft ? "rgba(248, 113, 113, 0.65)" : "rgba(96, 165, 250, 0.65)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-spriteW / 2, -spriteH / 2, spriteW, spriteH, 16);
       ctx.stroke();
     } else {
-      ctx.fillStyle = isLeft ? "#fef08a" : "#7dd3fc";
-      ctx.shadowColor = isLeft ? "#facc15" : "#38bdf8";
-      ctx.shadowBlur = 10;
+      // Fallback silhouette while image loads
+      ctx.fillStyle = isLeft ? "#b91c1c" : "#1d4ed8";
       ctx.beginPath();
-      ctx.ellipse(14, -60, 6.5, 4, -0.2, 0, Math.PI * 2);
+      ctx.roundRect(-45, -75, 90, 150, 14);
       ctx.fill();
-      ctx.shadowBlur = 0;
     }
 
     // Winner Crown
     if (isWinner) {
       ctx.fillStyle = "#facc15";
       ctx.beginPath();
-      ctx.moveTo(-16, -92); ctx.lineTo(-10, -112); ctx.lineTo(0, -98);
-      ctx.lineTo(10, -112); ctx.lineTo(16, -92);
+      ctx.moveTo(-18, -spriteH / 2 - 4);
+      ctx.lineTo(-10, -spriteH / 2 - 24);
+      ctx.lineTo(0, -spriteH / 2 - 10);
+      ctx.lineTo(10, -spriteH / 2 - 24);
+      ctx.lineTo(18, -spriteH / 2 - 4);
       ctx.closePath();
       ctx.fill();
     }
 
-    // Persistent Wounds, Stuck Arrows & Dripping Blood
+    // Persistent Wounds & Dripping Blood on Sprite
     wounds.forEach(w => {
       ctx.strokeStyle = "#450a0a";
       ctx.lineWidth = 4;
@@ -671,32 +562,29 @@
       ctx.lineTo(w.ox - 8, w.oy + 8);
       ctx.stroke();
 
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.moveTo(w.ox, w.oy);
-      ctx.lineTo(w.ox + 28, w.oy - 14);
-      ctx.stroke();
-
       const drip = (Math.sin(time * 0.007 + w.oy) + 1) * 6;
       ctx.fillStyle = "#ef4444";
       ctx.beginPath();
-      ctx.arc(w.ox, w.oy + 12 + drip, 3, 0, Math.PI * 2);
+      ctx.arc(w.ox, w.oy + 10 + drip, 3, 0, Math.PI * 2);
       ctx.fill();
     });
 
+    ctx.restore();
     ctx.restore();
   }
 
   function launchProjectile(type, fromLeft, targetPart, isCrit, onImpact) {
     const w = canvas.width / window.devicePixelRatio;
     const h = canvas.height / window.devicePixelRatio;
-    const groundY = h - 125;
-    const startX = fromLeft ? w * 0.24 : w * 0.76;
-    const startY = groundY - 25;
-    const endBaseX = fromLeft ? w * 0.76 : w * 0.24;
+    const groundY = h - 26;
+    const startX = fromLeft ? w * 0.25 : w * 0.75;
+    const startY = groundY - 85;
+    const endBaseX = fromLeft ? w * 0.75 : w * 0.25;
     const endX = endBaseX + (fromLeft ? -targetPart.ox : targetPart.ox);
-    const endY = groundY + targetPart.oy;
+    const endY = groundY - 85 + targetPart.oy;
+
+    if (fromLeft) state.p1Lunge = 22;
+    else state.p2Lunge = 22;
 
     playSound(type === "arrow" ? "arrow" : "throw");
 
@@ -748,9 +636,9 @@
     updateHUD();
     document.getElementById("question-box").style.display = "none";
     document.getElementById("status-msg").style.display = "block";
-    document.getElementById("status-msg").textContent = `⚔️ ${state.p2Name} hurls a battle axe! Answer fast to counter!`;
+    document.getElementById("status-msg").textContent = `⚔️ ${state.p2Name} attacks! Answer fast to counter!`;
 
-    const dummyTarget = { ox: 0, oy: -20 };
+    const dummyTarget = { ox: 0, oy: 0 };
     launchProjectile("axe", false, dummyTarget, false, () => {
       presentQuestion();
     });
@@ -796,18 +684,18 @@
       const randIdx = Math.floor(Math.random() * pool.length);
       const hitPart = pool.splice(randIdx, 1)[0];
 
-      launchProjectile("arrow", true, hitPart, isCrit, () => {
+      launchProjectile("arrow", true, hitPart, isCrit, (impactX, impactY) => {
         playSound("hit");
         triggerHaptic("heavy");
         flashScreen();
         state.p2Hp = Math.max(0, state.p2Hp - damage);
         state.p2Wounds.push(hitPart);
-        state.p2Recoil = 18;
+        state.p2Recoil = 22;
         state.shakeTime = 18;
-        spawnBlood(state.projectile.endX, state.projectile.endY, isCrit ? 45 : 30);
+        spawnBlood(impactX, impactY, isCrit ? 45 : 30);
         addFloatingText(
-          state.projectile.endX,
-          state.projectile.endY - 25,
+          impactX,
+          impactY - 25,
           isCrit ? `-${damage} HP CRITICAL!` : `-${damage} HP`,
           "#facc15"
         );
@@ -823,16 +711,16 @@
       const randIdx = Math.floor(Math.random() * pool.length);
       const hitPart = pool.splice(randIdx, 1)[0];
 
-      launchProjectile("axe", false, hitPart, false, () => {
+      launchProjectile("axe", false, hitPart, false, (impactX, impactY) => {
         playSound("hit");
         triggerHaptic("medium");
         flashScreen();
         state.p1Hp = Math.max(0, state.p1Hp - 1);
         state.p1Wounds.push(hitPart);
-        state.p1Recoil = 18;
+        state.p1Recoil = 22;
         state.shakeTime = 16;
-        spawnBlood(state.projectile.endX, state.projectile.endY, 32);
-        addFloatingText(state.projectile.endX, state.projectile.endY - 25, "-1 HP", "#f87171");
+        spawnBlood(impactX, impactY, 32);
+        addFloatingText(impactX, impactY - 25, "-1 HP", "#f87171");
         showHitBanner(selectedIdx === -1 ? "TIME UP! ENEMY AXE HIT!" : `ENEMY HIT YOUR ${hitPart.label}!`);
         advanceBattle();
       });
@@ -886,8 +774,10 @@
 
     if (state.p1Recoil > 0) state.p1Recoil *= 0.82;
     if (state.p2Recoil > 0) state.p2Recoil *= 0.82;
+    if (state.p1Lunge > 0) state.p1Lunge *= 0.82;
+    if (state.p2Lunge > 0) state.p2Lunge *= 0.82;
 
-    const groundY = h - 30;
+    const groundY = h - 26;
     drawColosseum(w, h, groundY, time);
 
     const p1Loser = state.gameOver && state.winner !== state.p1Name;
@@ -895,13 +785,12 @@
     const p1Winner = state.gameOver && state.winner === state.p1Name;
     const p2Winner = state.gameOver && state.winner === state.p2Name;
 
-    drawMonster(w * 0.24, groundY - 96, true, state.p1Wounds, p1Loser, p1Winner, state.p1Recoil, time);
-    drawMonster(w * 0.76, groundY - 96, false, state.p2Wounds, p2Loser, p2Winner, state.p2Recoil, time);
+    drawSpriteFighter(p1Img, w * 0.25, groundY, true, state.p1Wounds, p1Loser, p1Winner, state.p1Recoil, state.p1Lunge, time);
+    drawSpriteFighter(p2Img, w * 0.75, groundY, false, state.p2Wounds, p2Loser, p2Winner, state.p2Recoil, state.p2Lunge, time);
 
-    // Draw flying projectile
     if (state.projectile) {
       const p = state.projectile;
-      p.progress += 0.075;
+      p.progress += 0.08;
       const t = Math.min(1, p.progress);
       p.x = p.startX + (p.endX - p.startX) * t;
       p.y = p.startY + (p.endY - p.startY) * t - Math.sin(t * Math.PI) * 48;
@@ -938,13 +827,14 @@
       ctx.restore();
 
       if (t >= 1) {
+        const impactX = p.endX;
+        const impactY = p.endY;
         const cb = p.onImpact;
         state.projectile = null;
-        if (cb) cb();
+        if (cb) cb(impactX, impactY);
       }
     }
 
-    // Draw blood particles
     state.particles.forEach(pt => {
       pt.x += pt.vx;
       pt.y += pt.vy;
@@ -959,7 +849,6 @@
     });
     state.particles = state.particles.filter(pt => pt.life > 0);
 
-    // Draw floating damage numbers
     state.floatingTexts.forEach(ft => {
       ft.y -= 1.1;
       ft.life -= 0.022;
@@ -1000,6 +889,8 @@
       floatingTexts: [],
       p1Recoil: 0,
       p2Recoil: 0,
+      p1Lunge: 0,
+      p2Lunge: 0,
       shakeTime: 0,
       gameOver: false,
       winner: null
