@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>1v1 Monster Quiz Battle Arena</title>
+  <title>1v1 Monster Battle Arena</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
     body {
-      background: #090d16;
+      background: #07090f;
       color: #f8fafc;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       display: flex;
@@ -20,83 +20,123 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 14px;
-      background: #0f172a;
-      border-bottom: 1px solid #1e293b;
-      gap: 10px;
+      padding: 10px 12px;
+      background: linear-gradient(180deg, #111827 0%, #090d16 100%);
+      border-bottom: 1px solid #334155;
+      gap: 8px;
+      z-index: 5;
     }
     .fighter-hud { flex: 1; }
     .fighter-hud.right { text-align: right; }
-    .fighter-name { font-size: 13px; font-weight: 700; margin-bottom: 4px; letter-spacing: 0.3px; }
-    .p1-text { color: #fca5a5; }
-    .p2-text { color: #93c5fd; }
+    .fighter-name { font-size: 12px; font-weight: 800; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .p1-text { color: #f87171; text-shadow: 0 0 8px rgba(239, 68, 68, 0.5); }
+    .p2-text { color: #60a5fa; text-shadow: 0 0 8px rgba(59, 130, 246, 0.5); }
     .hp-track {
       width: 100%;
-      height: 12px;
+      height: 13px;
       background: #1e293b;
-      border-radius: 999px;
+      border-radius: 6px;
       overflow: hidden;
-      border: 1px solid #334155;
+      border: 1.5px solid #475569;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
     }
-    .hp-fill { height: 100%; transition: width 0.35s ease; }
-    #p1-hp { background: linear-gradient(90deg, #dc2626, #f87171); width: 100%; }
-    #p2-hp { background: linear-gradient(90deg, #60a5fa, #2563eb); width: 100%; float: right; }
+    .hp-fill { height: 100%; transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+    #p1-hp { background: linear-gradient(90deg, #991b1b, #ef4444, #fca5a5); width: 100%; }
+    #p2-hp { background: linear-gradient(90deg, #93c5fd, #3b82f6, #1d4ed8); width: 100%; float: right; }
+    #center-hud {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
     #round-badge {
-      background: #1e1b4b;
+      background: linear-gradient(135deg, #78350f, #451a03);
       border: 1px solid #f59e0b;
-      color: #fef08a;
-      font-size: 12px;
-      font-weight: 800;
-      padding: 5px 10px;
+      color: #fde047;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 3px 10px;
       border-radius: 999px;
       white-space: nowrap;
+    }
+    #combo-badge {
+      font-size: 10px;
+      font-weight: 800;
+      color: #fb923c;
+      min-height: 13px;
     }
     #arena-wrap {
       position: relative;
       flex: 1;
       width: 100%;
-      background: radial-gradient(circle at 50% 35%, #1e1b4b 0%, #090d16 78%);
+      overflow: hidden;
     }
     canvas { display: block; width: 100%; height: 100%; }
+    #flash-overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle, rgba(239,68,68,0.45) 0%, rgba(127,29,29,0.7) 100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
     #hit-banner {
       position: absolute;
       top: 12px;
       left: 50%;
-      transform: translateX(-50%);
-      background: rgba(127, 29, 29, 0.9);
-      border: 1px solid #ef4444;
-      color: #fecaca;
-      padding: 6px 14px;
+      transform: translateX(-50%) scale(0.9);
+      background: linear-gradient(135deg, #991b1b, #450a0a);
+      border: 1.5px solid #f87171;
+      color: #fef2f2;
+      padding: 6px 16px;
       border-radius: 999px;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 900;
+      letter-spacing: 0.5px;
       opacity: 0;
-      transition: opacity 0.25s ease;
+      transition: all 0.2s ease;
       pointer-events: none;
       white-space: nowrap;
+      box-shadow: 0 4px 15px rgba(239, 68, 68, 0.5);
     }
     #quiz-panel {
-      background: #0f172a;
+      background: linear-gradient(180deg, #0f172a 0%, #070b14 100%);
       border-top: 2px solid #334155;
-      padding: 14px;
-      min-height: 235px;
+      padding: 12px 14px 16px;
+      min-height: 245px;
       display: flex;
       flex-direction: column;
       justify-content: center;
+      z-index: 5;
+    }
+    #timer-bar-wrap {
+      width: 100%;
+      height: 5px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 10px;
+      display: none;
+    }
+    #timer-bar {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22c55e, #eab308, #ef4444);
+      transition: width 0.1s linear;
     }
     #status-msg {
       text-align: center;
       font-size: 15px;
-      font-weight: 600;
-      color: #cbd5e1;
-      padding: 18px 8px;
+      font-weight: 700;
+      color: #e2e8f0;
+      padding: 14px 8px;
     }
     #question-box { display: none; }
     #question-text {
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 700;
-      line-height: 1.4;
-      margin-bottom: 12px;
+      line-height: 1.38;
+      margin-bottom: 11px;
       color: #f8fafc;
     }
     .options-grid {
@@ -105,31 +145,43 @@
       gap: 8px;
     }
     .opt-btn {
-      background: #1e293b;
-      border: 1px solid #475569;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 1.5px solid #475569;
       color: #f1f5f9;
       padding: 11px 10px;
       border-radius: 10px;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
       text-align: left;
       cursor: pointer;
-      transition: transform 0.1s ease, background 0.2s ease;
+      box-shadow: 0 3px 0 #090d16;
+      transition: transform 0.08s ease, border-color 0.2s ease;
     }
-    .opt-btn:active { transform: scale(0.97); }
-    .opt-btn.correct { background: #14532d; border-color: #22c55e; color: #bbf7d0; }
-    .opt-btn.wrong { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
-    #restart-btn {
+    .opt-btn:active { transform: translateY(2px); box-shadow: none; }
+    .opt-btn.correct { background: linear-gradient(180deg, #166534, #14532d); border-color: #4ade80; color: #dcfce7; }
+    .opt-btn.wrong { background: linear-gradient(180deg, #991b1b, #7f1d1d); border-color: #f87171; color: #fee2e2; }
+    .end-actions {
       display: none;
-      margin: 10px auto 0;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 10px;
+    }
+    .action-btn {
+      border: none;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      letter-spacing: 0.3px;
+    }
+    #restart-btn {
       background: linear-gradient(135deg, #f59e0b, #d97706);
       color: #090d16;
-      border: none;
-      padding: 11px 22px;
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
+    }
+    #challenge-btn {
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: #ffffff;
     }
   </style>
 </head>
@@ -137,10 +189,13 @@
 
   <div id="hud">
     <div class="fighter-hud">
-      <div class="fighter-name p1-text" id="p1-label">Admin (5 HP)</div>
+      <div class="fighter-name p1-text" id="p1-label">Player 1 (5 HP)</div>
       <div class="hp-track"><div class="hp-fill" id="p1-hp"></div></div>
     </div>
-    <div id="round-badge">ROUND 1 / 5</div>
+    <div id="center-hud">
+      <div id="round-badge">ROUND 1 / 5</div>
+      <div id="combo-badge"></div>
+    </div>
     <div class="fighter-hud right">
       <div class="fighter-name p2-text" id="p2-label">Arena Bot (5 HP)</div>
       <div class="hp-track"><div class="hp-fill" id="p2-hp"></div></div>
@@ -149,16 +204,21 @@
 
   <div id="arena-wrap">
     <canvas id="arena"></canvas>
+    <div id="flash-overlay"></div>
     <div id="hit-banner">CRITICAL HIT!</div>
   </div>
 
   <div id="quiz-panel">
-    <div id="status-msg">Enemy monster is preparing to throw a weapon...</div>
+    <div id="timer-bar-wrap"><div id="timer-bar"></div></div>
+    <div id="status-msg">Preparing arena duel...</div>
     <div id="question-box">
       <div id="question-text"></div>
       <div class="options-grid" id="options-grid"></div>
     </div>
-    <button id="restart-btn" onclick="startBattle()">PLAY REMATCH</button>
+    <div class="end-actions" id="end-actions">
+      <button class="action-btn" id="restart-btn" onclick="startBattle()">REMATCH</button>
+      <button class="action-btn" id="challenge-btn" onclick="shareChallenge()">CHALLENGE FRIEND</button>
+    </div>
   </div>
 
 <script>
@@ -170,7 +230,7 @@
 
   const userFirstName = tg && tg.initDataUnsafe && tg.initDataUnsafe.user
     ? tg.initDataUnsafe.user.first_name
-    : "Admin";
+    : "Player 1";
 
   const QUIZ_BANK = [
     { q: "Which mountain pass connects Kullu Valley with Lahaul and Spiti?", opts: ["Rohtang Pass", "Shipki La", "Nathu La", "Zoji La"], ans: 0 },
@@ -179,24 +239,31 @@
     { q: "In which district is the famous Renuka Lake located?", opts: ["Mandi", "Sirmaur", "Chamba", "Kinnaur"], ans: 1 },
     { q: "Who was the first Chief Minister of Himachal Pradesh?", opts: ["Virbhadra Singh", "Shanta Kumar", "Dr. Y.S. Parmar", "Prem Kumar Dhumal"], ans: 2 },
     { q: "Which town in Himachal Pradesh is called 'Mini Switzerland'?", opts: ["Manali", "Khajjiar", "Dalhousie", "Kasauli"], ans: 1 },
-    { q: "Great Himalayan National Park is situated in which district?", opts: ["Kullu", "Shimla", "Kangra", "Solan"], ans: 0 }
+    { q: "Great Himalayan National Park is situated in which district?", opts: ["Kullu", "Shimla", "Kangra", "Solan"], ans: 0 },
+    { q: "Which lake in Himachal Pradesh is famous for floating islands?", opts: ["Prashar Lake", "Rewalsar Lake", "Dal Lake", "Nako Lake"], ans: 1 },
+    { q: "At what altitude is Kaza, the sub-divisional headquarters of Spiti, located?", opts: ["2,450 m", "3,800 m", "4,550 m", "1,900 m"], ans: 1 }
   ];
 
   const BODY_PARTS = [
-    { id: "shoulder", label: "SHOULDER", ox: -22, oy: -38 },
-    { id: "chest",    label: "CHEST",    ox: 8,   oy: -8  },
-    { id: "arm",      label: "ARM",      ox: 36,  oy: 4   },
-    { id: "thigh",    label: "THIGH",    ox: -10, oy: 48  },
-    { id: "head",     label: "HEAD",     ox: 6,   oy: -74 }
+    { id: "shoulder", label: "SHOULDER", ox: -24, oy: -42 },
+    { id: "chest",    label: "CHEST",    ox: 10,  oy: -10 },
+    { id: "arm",      label: "ARM",      ox: 38,  oy: 4   },
+    { id: "thigh",    label: "THIGH",    ox: -12, oy: 48  },
+    { id: "head",     label: "HEAD",     ox: 6,   oy: -76 }
   ];
 
   const MAX_HP = 5;
+  const QUESTION_TIME_MS = 10000;
+  let timerInterval = null;
+  let questionStartTime = 0;
+
   let state = {
     p1Name: userFirstName,
-    p2Name: "Arena Bot",
+    p2Name: "Shadow Titan",
     p1Hp: MAX_HP,
     p2Hp: MAX_HP,
     round: 1,
+    streak: 0,
     p1Wounds: [],
     p2Wounds: [],
     availableP1Parts: [...BODY_PARTS],
@@ -205,12 +272,15 @@
     currentQ: null,
     projectile: null,
     particles: [],
+    embers: [],
+    floatingTexts: [],
+    p1Recoil: 0,
+    p2Recoil: 0,
     shakeTime: 0,
     gameOver: false,
     winner: null
   };
 
-  // Web Audio Synthesizer for combat SFX
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   function playSound(type) {
     if (audioCtx.state === "suspended") audioCtx.resume();
@@ -222,28 +292,28 @@
 
     if (type === "throw") {
       osc.type = "triangle";
-      osc.frequency.setValueAtTime(220, now);
-      osc.frequency.exponentialRampToValueAtTime(520, now + 0.18);
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(560, now + 0.16);
       gain.gain.setValueAtTime(0.18, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
       osc.start(now);
-      osc.stop(now + 0.2);
+      osc.stop(now + 0.18);
     } else if (type === "arrow") {
       osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(750, now);
-      osc.frequency.exponentialRampToValueAtTime(160, now + 0.22);
-      gain.gain.setValueAtTime(0.22, now);
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
+      gain.gain.setValueAtTime(0.24, now);
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
       osc.start(now);
       osc.stop(now + 0.24);
     } else if (type === "hit") {
       osc.type = "square";
-      osc.frequency.setValueAtTime(130, now);
-      osc.frequency.exponentialRampToValueAtTime(42, now + 0.28);
-      gain.gain.setValueAtTime(0.3, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(36, now + 0.32);
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.34);
       osc.start(now);
-      osc.stop(now + 0.3);
+      osc.stop(now + 0.34);
     }
   }
 
@@ -265,6 +335,17 @@
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
 
+  // Initialize floating arena fire embers
+  for (let i = 0; i < 28; i++) {
+    state.embers.push({
+      x: Math.random() * 400,
+      y: Math.random() * 400,
+      vy: 0.4 + Math.random() * 0.9,
+      r: 1 + Math.random() * 2.2,
+      alpha: 0.3 + Math.random() * 0.7
+    });
+  }
+
   function updateHUD() {
     document.getElementById("p1-label").textContent = `${state.p1Name} (${state.p1Hp} HP)`;
     document.getElementById("p2-label").textContent = `${state.p2Name} (${state.p2Hp} HP)`;
@@ -273,68 +354,203 @@
     document.getElementById("round-badge").textContent = state.gameOver
       ? `WINNER: ${state.winner}`
       : `ROUND ${state.round} / ${MAX_HP}`;
+    document.getElementById("combo-badge").textContent = state.streak >= 2
+      ? `🔥 ${state.streak}x STREAK`
+      : "";
+  }
+
+  function flashScreen() {
+    const el = document.getElementById("flash-overlay");
+    el.style.opacity = "1";
+    setTimeout(() => { el.style.opacity = "0"; }, 160);
   }
 
   function showHitBanner(text) {
     const el = document.getElementById("hit-banner");
     el.textContent = text;
     el.style.opacity = "1";
-    setTimeout(() => { el.style.opacity = "0"; }, 1600);
+    el.style.transform = "translateX(-50%) scale(1.04)";
+    setTimeout(() => {
+      el.style.opacity = "0";
+      el.style.transform = "translateX(-50%) scale(0.9)";
+    }, 1600);
   }
 
-  function spawnBlood(x, y, count = 26) {
+  function addFloatingText(x, y, text, color) {
+    state.floatingTexts.push({ x, y, text, color, life: 1.0 });
+  }
+
+  function spawnBlood(x, y, count = 34) {
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = 1.5 + Math.random() * 5.5;
+      const speed = 2 + Math.random() * 6.5;
       state.particles.push({
         x, y,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 1.5,
-        r: 2.2 + Math.random() * 3.5,
+        vy: Math.sin(angle) * speed - 2,
+        r: 2.2 + Math.random() * 3.8,
         life: 1.0
       });
     }
   }
 
-  function drawMonster(x, y, isLeft, wounds, isLoser, isWinner, time) {
-    ctx.save();
-    const bob = isLoser ? 0 : Math.sin(time * 0.005 + (isLeft ? 0 : 1.5)) * 5;
-    const flip = isLeft ? 1 : -1;
+  function drawColosseum(w, h, groundY, time) {
+    // Deep twilight sky gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+    skyGrad.addColorStop(0, "#090617");
+    skyGrad.addColorStop(0.55, "#1e1136");
+    skyGrad.addColorStop(1, "#2d142c");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, groundY);
 
-    // Ground blood pool
-    if (isLoser || wounds.length >= 2) {
-      ctx.fillStyle = "rgba(127, 29, 29, 0.85)";
+    // Distant colosseum arches
+    ctx.fillStyle = "rgba(15, 10, 30, 0.75)";
+    const archCount = 5;
+    const archW = w / archCount;
+    for (let i = 0; i < archCount; i++) {
+      const ax = i * archW;
+      ctx.fillRect(ax + 6, groundY - 150, archW - 12, 150);
+      ctx.fillStyle = "#120924";
       ctx.beginPath();
-      ctx.ellipse(x, y + 96, isLoser ? 75 : 32, isLoser ? 11 : 6, 0, 0, Math.PI * 2);
+      ctx.arc(ax + archW / 2, groundY - 95, archW * 0.28, Math.PI, 0);
+      ctx.lineTo(ax + archW * 0.78, groundY - 25);
+      ctx.lineTo(ax + archW * 0.22, groundY - 25);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(15, 10, 30, 0.75)";
+    }
+
+    // Two blazing arena braziers
+    [w * 0.12, w * 0.88].forEach((bx, idx) => {
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(bx - 10, groundY - 58, 20, 58);
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.moveTo(bx - 16, groundY - 58);
+      ctx.lineTo(bx + 16, groundY - 58);
+      ctx.lineTo(bx + 10, groundY - 46);
+      ctx.lineTo(bx - 10, groundY - 46);
+      ctx.closePath();
+      ctx.fill();
+
+      // Flickering flame
+      const flicker = Math.sin(time * 0.015 + idx * 3) * 5;
+      const glow = ctx.createRadialGradient(bx, groundY - 72, 2, bx, groundY - 72, 42);
+      glow.addColorStop(0, "rgba(251, 146, 60, 0.55)");
+      glow.addColorStop(1, "rgba(251, 146, 60, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(bx, groundY - 72, 42, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath();
+      ctx.moveTo(bx - 12, groundY - 58);
+      ctx.quadraticCurveTo(bx - 6, groundY - 88 + flicker, bx, groundY - 96 - flicker);
+      ctx.quadraticCurveTo(bx + 6, groundY - 88 - flicker, bx + 12, groundY - 58);
+      ctx.fill();
+
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, groundY - 58);
+      ctx.quadraticCurveTo(bx, groundY - 80, bx, groundY - 84 + flicker * 0.5);
+      ctx.quadraticCurveTo(bx, groundY - 80, bx + 6, groundY - 58);
+      ctx.fill();
+    });
+
+    // Floating embers
+    state.embers.forEach(e => {
+      e.y -= e.vy;
+      e.x += Math.sin(time * 0.003 + e.y * 0.05) * 0.4;
+      if (e.y < 0) {
+        e.y = groundY;
+        e.x = Math.random() * w;
+      }
+      ctx.fillStyle = `rgba(251, 146, 60, ${e.alpha})`;
+      ctx.beginPath();
+      ctx.arc(e.x % w, e.y, e.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Stone battle floor
+    const floorGrad = ctx.createLinearGradient(0, groundY, 0, h);
+    floorGrad.addColorStop(0, "#1e293b");
+    floorGrad.addColorStop(1, "#090d16");
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, groundY, w, h - groundY);
+
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    ctx.lineTo(w, groundY);
+    ctx.stroke();
+  }
+
+  function drawMonster(x, y, isLeft, wounds, isLoser, isWinner, recoil, time) {
+    ctx.save();
+    const bob = isLoser ? 0 : Math.sin(time * 0.006 + (isLeft ? 0 : 1.8)) * 5;
+    const flip = isLeft ? 1 : -1;
+    const recoilOffset = isLeft ? -recoil : recoil;
+
+    // Ground shadow & blood pool
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.beginPath();
+    ctx.ellipse(x + recoilOffset, y + 96, 48, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isLoser || wounds.length >= 2) {
+      ctx.fillStyle = "rgba(127, 29, 29, 0.9)";
+      ctx.beginPath();
+      ctx.ellipse(x, y + 96, isLoser ? 78 : 34, isLoser ? 11 : 6, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
     if (isLoser) {
-      ctx.translate(x, y + 72);
-      ctx.rotate(isLeft ? -1.45 : 1.45);
+      ctx.translate(x, y + 74);
+      ctx.rotate(isLeft ? -1.48 : 1.48);
       ctx.scale(flip, 1);
     } else {
-      ctx.translate(x, y + bob);
+      ctx.translate(x + recoilOffset, y + bob);
       ctx.scale(flip, 1);
     }
 
-    const primary = isLeft ? "#b91c1c" : "#1d4ed8";
-    const secondary = isLeft ? "#7f1d1d" : "#1e3a8a";
-    const belly = isLeft ? "#fca5a5" : "#93c5fd";
-    const eyeColor = isLeft ? "#facc15" : "#38bdf8";
+    // Power aura glow
+    if (!isLoser) {
+      const aura = ctx.createRadialGradient(0, 0, 15, 0, 0, 82);
+      aura.addColorStop(0, isLeft ? "rgba(239, 68, 68, 0.25)" : "rgba(59, 130, 246, 0.25)");
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 82, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    // Tail
-    const tailWag = isLoser ? 0 : Math.sin(time * 0.008) * 6;
-    ctx.fillStyle = secondary;
+    const bodyGrad = ctx.createLinearGradient(-35, -60, 40, 60);
+    if (isLeft) {
+      bodyGrad.addColorStop(0, "#ef4444");
+      bodyGrad.addColorStop(0.5, "#b91c1c");
+      bodyGrad.addColorStop(1, "#450a0a");
+    } else {
+      bodyGrad.addColorStop(0, "#3b82f6");
+      bodyGrad.addColorStop(0.5, "#1d4ed8");
+      bodyGrad.addColorStop(1, "#172554");
+    }
+    const darkShade = isLeft ? "#7f1d1d" : "#1e3a8a";
+    const chestPlate = isLeft ? "#fca5a5" : "#93c5fd";
+
+    // Spiked Tail
+    const tailWag = isLoser ? 0 : Math.sin(time * 0.009) * 7;
+    ctx.fillStyle = darkShade;
     ctx.beginPath();
-    ctx.moveTo(-34, 42);
-    ctx.quadraticCurveTo(-80, 30 + tailWag, -88, 6 + tailWag);
-    ctx.quadraticCurveTo(-65, 18, -38, 22);
+    ctx.moveTo(-32, 42);
+    ctx.quadraticCurveTo(-84, 28 + tailWag, -94, 2 + tailWag);
+    ctx.quadraticCurveTo(-68, 18, -36, 22);
     ctx.fill();
 
-    // Back spikes
-    ctx.fillStyle = "#f59e0b";
-    [[-30, -40, -52, -46, -36, -22], [-36, -15, -60, -16, -40, 2]].forEach(pts => {
+    // Jagged Dorsal Spikes
+    ctx.fillStyle = isLeft ? "#f59e0b" : "#38bdf8";
+    [[-28, -44, -56, -52, -36, -24], [-36, -16, -64, -18, -40, 4], [-34, 12, -58, 14, -36, 30]].forEach(pts => {
       ctx.beginPath();
       ctx.moveTo(pts[0], pts[1]);
       ctx.lineTo(pts[2], pts[3]);
@@ -342,70 +558,109 @@
       ctx.fill();
     });
 
-    // Legs
-    ctx.fillStyle = secondary;
-    ctx.fillRect(-26, 36, 20, 52);
-    ctx.fillStyle = primary;
-    ctx.fillRect(6, 36, 20, 52);
-
-    // Torso
-    ctx.fillStyle = primary;
+    // Muscular Legs & Claws
+    ctx.fillStyle = darkShade;
     ctx.beginPath();
-    ctx.ellipse(0, 8, 40, 48, 0, 0, Math.PI * 2);
+    ctx.roundRect(-28, 34, 22, 54, 8);
+    ctx.fill();
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.roundRect(4, 34, 22, 54, 8);
     ctx.fill();
 
-    // Belly
-    ctx.fillStyle = belly;
+    // Claws on feet
+    ctx.fillStyle = "#e2e8f0";
+    [22, 28].forEach(cx => {
+      ctx.beginPath();
+      ctx.moveTo(cx, 84);
+      ctx.lineTo(cx + 8, 90);
+      ctx.lineTo(cx, 92);
+      ctx.fill();
+    });
+
+    // Broad Muscular Torso
+    ctx.fillStyle = bodyGrad;
     ctx.beginPath();
-    ctx.ellipse(12, 12, 23, 34, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 6, 42, 48, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Arm
-    ctx.fillStyle = secondary;
+    // Armored Chest / Abs
+    ctx.fillStyle = chestPlate;
     ctx.beginPath();
-    ctx.moveTo(18, -12);
-    ctx.lineTo(52, 4);
-    ctx.lineTo(38, 18);
-    ctx.lineTo(12, 6);
+    ctx.ellipse(13, 10, 22, 33, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Head & Horns
-    ctx.fillStyle = primary;
+    // Muscle striations on chest
+    ctx.strokeStyle = darkShade;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(6, -58, 28, 24, 0, 0, Math.PI * 2);
+    ctx.moveTo(2, 6); ctx.lineTo(28, 6);
+    ctx.moveTo(4, 20); ctx.lineTo(26, 20);
+    ctx.stroke();
+
+    // Shoulder Pauldron & Forearm
+    ctx.fillStyle = isLeft ? "#991b1b" : "#334155";
+    ctx.beginPath();
+    ctx.arc(14, -16, 17, Math.PI, 0.2);
     ctx.fill();
 
-    ctx.fillStyle = "#e5e7eb";
+    ctx.fillStyle = darkShade;
     ctx.beginPath();
-    ctx.moveTo(-8, -76); ctx.lineTo(-22, -102); ctx.lineTo(4, -80);
+    ctx.moveTo(16, -10);
+    ctx.lineTo(54, 4);
+    ctx.lineTo(42, 20);
+    ctx.lineTo(10, 8);
     ctx.fill();
 
-    // Eye
+    // Fierce Head, Jaw & Curved Horns
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.ellipse(6, -58, 29, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Curved Horns
+    ctx.fillStyle = "#f1f5f9";
+    ctx.beginPath();
+    ctx.moveTo(-6, -76);
+    ctx.quadraticCurveTo(-24, -96, -16, -110);
+    ctx.quadraticCurveTo(-4, -92, 6, -78);
+    ctx.fill();
+
+    // Fangs
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(24, -48); ctx.lineTo(28, -40); ctx.lineTo(31, -48);
+    ctx.fill();
+
+    // Glowing Eye
     if (isLoser) {
       ctx.strokeStyle = "#090d16";
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.moveTo(6, -65); ctx.lineTo(16, -55);
-      ctx.moveTo(16, -65); ctx.lineTo(6, -55);
+      ctx.moveTo(8, -66); ctx.lineTo(18, -56);
+      ctx.moveTo(18, -66); ctx.lineTo(8, -56);
       ctx.stroke();
     } else {
-      ctx.fillStyle = eyeColor;
+      ctx.fillStyle = isLeft ? "#fef08a" : "#7dd3fc";
+      ctx.shadowColor = isLeft ? "#facc15" : "#38bdf8";
+      ctx.shadowBlur = 10;
       ctx.beginPath();
-      ctx.ellipse(12, -60, 6, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(14, -60, 6.5, 4, -0.2, 0, Math.PI * 2);
       ctx.fill();
+      ctx.shadowBlur = 0;
     }
 
     // Winner Crown
     if (isWinner) {
       ctx.fillStyle = "#facc15";
       ctx.beginPath();
-      ctx.moveTo(-16, -92); ctx.lineTo(-10, -110); ctx.lineTo(0, -98);
-      ctx.lineTo(10, -110); ctx.lineTo(16, -92);
+      ctx.moveTo(-16, -92); ctx.lineTo(-10, -112); ctx.lineTo(0, -98);
+      ctx.lineTo(10, -112); ctx.lineTo(16, -92);
       ctx.closePath();
       ctx.fill();
     }
 
-    // Persistent Wounds & Dripping Blood
+    // Persistent Wounds, Stuck Arrows & Dripping Blood
     wounds.forEach(w => {
       ctx.strokeStyle = "#450a0a";
       ctx.lineWidth = 4;
@@ -416,26 +671,24 @@
       ctx.lineTo(w.ox - 8, w.oy + 8);
       ctx.stroke();
 
-      // Stuck arrow shaft
-      ctx.strokeStyle = "#d97706";
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.moveTo(w.ox, w.oy);
-      ctx.lineTo(w.ox + 26, w.oy - 14);
+      ctx.lineTo(w.ox + 28, w.oy - 14);
       ctx.stroke();
 
-      // Blood drip
-      const drip = (Math.sin(time * 0.006 + w.oy) + 1) * 6;
-      ctx.fillStyle = "#dc2626";
+      const drip = (Math.sin(time * 0.007 + w.oy) + 1) * 6;
+      ctx.fillStyle = "#ef4444";
       ctx.beginPath();
-      ctx.arc(w.ox, w.oy + 12 + drip, 2.8, 0, Math.PI * 2);
+      ctx.arc(w.ox, w.oy + 12 + drip, 3, 0, Math.PI * 2);
       ctx.fill();
     });
 
     ctx.restore();
   }
 
-  function launchProjectile(type, fromLeft, targetPart, onImpact) {
+  function launchProjectile(type, fromLeft, targetPart, isCrit, onImpact) {
     const w = canvas.width / window.devicePixelRatio;
     const h = canvas.height / window.devicePixelRatio;
     const groundY = h - 125;
@@ -450,6 +703,7 @@
     state.projectile = {
       type,
       fromLeft,
+      isCrit,
       x: startX,
       y: startY,
       startX,
@@ -461,15 +715,43 @@
     };
   }
 
+  function stopTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+    document.getElementById("timer-bar-wrap").style.display = "none";
+  }
+
+  function startTimer() {
+    stopTimer();
+    const wrap = document.getElementById("timer-bar-wrap");
+    const bar = document.getElementById("timer-bar");
+    wrap.style.display = "block";
+    bar.style.width = "100%";
+    questionStartTime = Date.now();
+
+    timerInterval = setInterval(() => {
+      const elapsed = Date.now() - questionStartTime;
+      const remaining = Math.max(0, QUESTION_TIME_MS - elapsed);
+      bar.style.width = `${(remaining / QUESTION_TIME_MS) * 100}%`;
+
+      if (remaining <= 0) {
+        stopTimer();
+        handleAnswer(-1, null, false);
+      }
+    }, 80);
+  }
+
   function startRound() {
     if (state.gameOver) return;
     updateHUD();
     document.getElementById("question-box").style.display = "none";
     document.getElementById("status-msg").style.display = "block";
-    document.getElementById("status-msg").textContent = `${state.p2Name} throws a weapon! Defend yourself!`;
+    document.getElementById("status-msg").textContent = `⚔️ ${state.p2Name} hurls a battle axe! Answer fast to counter!`;
 
     const dummyTarget = { ox: 0, oy: -20 };
-    launchProjectile("axe", false, dummyTarget, () => {
+    launchProjectile("axe", false, dummyTarget, false, () => {
       presentQuestion();
     });
   }
@@ -488,47 +770,70 @@
       const btn = document.createElement("button");
       btn.className = "opt-btn";
       btn.textContent = optText;
-      btn.onclick = () => handleAnswer(idx, btn);
+      btn.onclick = () => {
+        const fastAnswer = (Date.now() - questionStartTime) <= 4500;
+        stopTimer();
+        handleAnswer(idx, btn, fastAnswer);
+      };
       grid.appendChild(btn);
     });
+
+    startTimer();
   }
 
-  function handleAnswer(selectedIdx, clickedBtn) {
+  function handleAnswer(selectedIdx, clickedBtn, isFast) {
     const buttons = document.querySelectorAll(".opt-btn");
     buttons.forEach(b => (b.disabled = true));
 
     const isCorrect = selectedIdx === state.currentQ.ans;
     if (isCorrect) {
-      clickedBtn.classList.add("correct");
+      if (clickedBtn) clickedBtn.classList.add("correct");
+      state.streak += 1;
+      const isCrit = isFast || state.streak >= 2;
+      const damage = isCrit ? 2 : 1;
+
       const pool = state.availableP2Parts.length ? state.availableP2Parts : BODY_PARTS;
       const randIdx = Math.floor(Math.random() * pool.length);
       const hitPart = pool.splice(randIdx, 1)[0];
 
-      launchProjectile("arrow", true, hitPart, () => {
+      launchProjectile("arrow", true, hitPart, isCrit, () => {
         playSound("hit");
         triggerHaptic("heavy");
-        state.p2Hp = Math.max(0, state.p2Hp - 1);
+        flashScreen();
+        state.p2Hp = Math.max(0, state.p2Hp - damage);
         state.p2Wounds.push(hitPart);
-        state.shakeTime = 16;
-        spawnBlood(state.projectile.endX, state.projectile.endY, 32);
-        showHitBanner(`DIRECT ARROW HIT ON ${hitPart.label}!`);
+        state.p2Recoil = 18;
+        state.shakeTime = 18;
+        spawnBlood(state.projectile.endX, state.projectile.endY, isCrit ? 45 : 30);
+        addFloatingText(
+          state.projectile.endX,
+          state.projectile.endY - 25,
+          isCrit ? `-${damage} HP CRITICAL!` : `-${damage} HP`,
+          "#facc15"
+        );
+        showHitBanner(isCrit ? `🔥 FIRE ARROW CRIT ON ${hitPart.label}!` : `DIRECT HIT ON ${hitPart.label}!`);
         advanceBattle();
       });
     } else {
-      clickedBtn.classList.add("wrong");
-      buttons[state.currentQ.ans].classList.add("correct");
+      if (clickedBtn) clickedBtn.classList.add("wrong");
+      if (buttons[state.currentQ.ans]) buttons[state.currentQ.ans].classList.add("correct");
+      state.streak = 0;
+
       const pool = state.availableP1Parts.length ? state.availableP1Parts : BODY_PARTS;
       const randIdx = Math.floor(Math.random() * pool.length);
       const hitPart = pool.splice(randIdx, 1)[0];
 
-      launchProjectile("axe", false, hitPart, () => {
+      launchProjectile("axe", false, hitPart, false, () => {
         playSound("hit");
         triggerHaptic("medium");
+        flashScreen();
         state.p1Hp = Math.max(0, state.p1Hp - 1);
         state.p1Wounds.push(hitPart);
+        state.p1Recoil = 18;
         state.shakeTime = 16;
         spawnBlood(state.projectile.endX, state.projectile.endY, 32);
-        showHitBanner(`ENEMY HIT YOUR ${hitPart.label}!`);
+        addFloatingText(state.projectile.endX, state.projectile.endY - 25, "-1 HP", "#f87171");
+        showHitBanner(selectedIdx === -1 ? "TIME UP! ENEMY AXE HIT!" : `ENEMY HIT YOUR ${hitPart.label}!`);
         advanceBattle();
       });
     }
@@ -542,15 +847,28 @@
       updateHUD();
       document.getElementById("question-box").style.display = "none";
       document.getElementById("status-msg").style.display = "block";
-      document.getElementById("status-msg").textContent = `🏆 KNOCKOUT! ${state.winner} wins the duel!`;
-      document.getElementById("restart-btn").style.display = "block";
+      document.getElementById("status-msg").textContent = `🏆 KNOCKOUT! ${state.winner} dominates the arena!`;
+      document.getElementById("end-actions").style.display = "flex";
       return;
     }
 
     state.round += 1;
     setTimeout(() => {
       startRound();
-    }, 1300);
+    }, 1250);
+  }
+
+  function shareChallenge() {
+    const shareText = encodeURIComponent(
+      `⚔️ I just fought in the 1v1 Monster Quiz Battle Arena (${state.p1Hp} HP left)! Can you beat my score?`
+    );
+    const appUrl = encodeURIComponent("https://t.me/Test_HPGKQuizArenaBot/arena");
+    const tgShare = `https://t.me/share/url?url=${appUrl}&text=${shareText}`;
+    if (tg && tg.openTelegramLink) {
+      tg.openTelegramLink(tgShare);
+    } else {
+      window.open(tgShare, "_blank");
+    }
   }
 
   function renderLoop(time) {
@@ -560,60 +878,61 @@
 
     ctx.save();
     if (state.shakeTime > 0) {
-      const dx = (Math.random() - 0.5) * 10;
-      const dy = (Math.random() - 0.5) * 10;
+      const dx = (Math.random() - 0.5) * 12;
+      const dy = (Math.random() - 0.5) * 12;
       ctx.translate(dx, dy);
       state.shakeTime -= 1;
     }
 
-    const groundY = h - 32;
-    ctx.fillStyle = "#111827";
-    ctx.fillRect(0, groundY, w, 32);
-    ctx.strokeStyle = "#334155";
-    ctx.beginPath();
-    ctx.moveTo(0, groundY);
-    ctx.lineTo(w, groundY);
-    ctx.stroke();
+    if (state.p1Recoil > 0) state.p1Recoil *= 0.82;
+    if (state.p2Recoil > 0) state.p2Recoil *= 0.82;
+
+    const groundY = h - 30;
+    drawColosseum(w, h, groundY, time);
 
     const p1Loser = state.gameOver && state.winner !== state.p1Name;
     const p2Loser = state.gameOver && state.winner !== state.p2Name;
     const p1Winner = state.gameOver && state.winner === state.p1Name;
     const p2Winner = state.gameOver && state.winner === state.p2Name;
 
-    drawMonster(w * 0.24, groundY - 96, true, state.p1Wounds, p1Loser, p1Winner, time);
-    drawMonster(w * 0.76, groundY - 96, false, state.p2Wounds, p2Loser, p2Winner, time);
+    drawMonster(w * 0.24, groundY - 96, true, state.p1Wounds, p1Loser, p1Winner, state.p1Recoil, time);
+    drawMonster(w * 0.76, groundY - 96, false, state.p2Wounds, p2Loser, p2Winner, state.p2Recoil, time);
 
     // Draw flying projectile
     if (state.projectile) {
       const p = state.projectile;
-      p.progress += 0.065;
+      p.progress += 0.075;
       const t = Math.min(1, p.progress);
       p.x = p.startX + (p.endX - p.startX) * t;
-      p.y = p.startY + (p.endY - p.startY) * t - Math.sin(t * Math.PI) * 45;
+      p.y = p.startY + (p.endY - p.startY) * t - Math.sin(t * Math.PI) * 48;
 
       ctx.save();
       ctx.translate(p.x, p.y);
       if (p.type === "arrow") {
         ctx.rotate(p.fromLeft ? 0 : Math.PI);
-        ctx.strokeStyle = "#facc15";
-        ctx.lineWidth = 3.5;
+        if (p.isCrit) {
+          ctx.shadowColor = "#f97316";
+          ctx.shadowBlur = 14;
+        }
+        ctx.strokeStyle = p.isCrit ? "#fde047" : "#facc15";
+        ctx.lineWidth = p.isCrit ? 4.5 : 3.5;
         ctx.beginPath();
-        ctx.moveTo(-22, 0);
-        ctx.lineTo(18, 0);
+        ctx.moveTo(-24, 0);
+        ctx.lineTo(20, 0);
         ctx.stroke();
-        ctx.fillStyle = "#ef4444";
+        ctx.fillStyle = p.isCrit ? "#f97316" : "#ef4444";
         ctx.beginPath();
-        ctx.moveTo(24, 0);
-        ctx.lineTo(12, -6);
-        ctx.lineTo(12, 6);
+        ctx.moveTo(26, 0);
+        ctx.lineTo(12, -7);
+        ctx.lineTo(12, 7);
         ctx.fill();
       } else {
-        ctx.rotate(time * 0.03);
+        ctx.rotate(time * 0.035);
         ctx.fillStyle = "#94a3b8";
-        ctx.fillRect(-4, -16, 8, 32);
+        ctx.fillRect(-4, -17, 8, 34);
         ctx.fillStyle = "#ef4444";
         ctx.beginPath();
-        ctx.arc(0, -10, 11, 0, Math.PI);
+        ctx.arc(0, -11, 12, 0, Math.PI);
         ctx.fill();
       }
       ctx.restore();
@@ -629,8 +948,8 @@
     state.particles.forEach(pt => {
       pt.x += pt.vx;
       pt.y += pt.vy;
-      pt.vy += 0.25;
-      pt.life -= 0.035;
+      pt.vy += 0.28;
+      pt.life -= 0.032;
       if (pt.life > 0) {
         ctx.fillStyle = `rgba(220, 38, 38, ${pt.life})`;
         ctx.beginPath();
@@ -640,18 +959,35 @@
     });
     state.particles = state.particles.filter(pt => pt.life > 0);
 
+    // Draw floating damage numbers
+    state.floatingTexts.forEach(ft => {
+      ft.y -= 1.1;
+      ft.life -= 0.022;
+      if (ft.life > 0) {
+        ctx.font = "900 15px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = ft.color;
+        ctx.globalAlpha = ft.life;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.globalAlpha = 1;
+      }
+    });
+    state.floatingTexts = state.floatingTexts.filter(ft => ft.life > 0);
+
     ctx.restore();
     requestAnimationFrame(renderLoop);
   }
 
   function startBattle() {
+    stopTimer();
     const shuffled = [...QUIZ_BANK].sort(() => Math.random() - 0.5).slice(0, MAX_HP);
     state = {
       p1Name: userFirstName,
-      p2Name: "Arena Bot",
+      p2Name: "Shadow Titan",
       p1Hp: MAX_HP,
       p2Hp: MAX_HP,
       round: 1,
+      streak: 0,
       p1Wounds: [],
       p2Wounds: [],
       availableP1Parts: [...BODY_PARTS],
@@ -660,11 +996,15 @@
       currentQ: null,
       projectile: null,
       particles: [],
+      embers: state.embers,
+      floatingTexts: [],
+      p1Recoil: 0,
+      p2Recoil: 0,
       shakeTime: 0,
       gameOver: false,
       winner: null
     };
-    document.getElementById("restart-btn").style.display = "none";
+    document.getElementById("end-actions").style.display = "none";
     startRound();
   }
 
