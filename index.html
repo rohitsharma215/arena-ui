@@ -232,6 +232,114 @@
     ? tg.initDataUnsafe.user.first_name
     : "Player 1";
 
+  // Flood-fill black background remover so p1.png and p2.png become clean transparent sticker cutouts
+  function createCleanMonsterCutout(src, removeWatermarkCorner) {
+    const sticker = { bodyCanvas: null, punchArmCanvas: null, ready: false };
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const cctx = c.getContext("2d");
+      cctx.drawImage(img, 0, 0);
+
+      const imgData = cctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+
+      // Remove bottom-right small AI sparkle watermark if present
+      if (removeWatermarkCorner) {
+        for (let wy = Math.floor(h * 0.90); wy < h; wy++) {
+          for (let wx = Math.floor(w * 0.88); wx < w; wx++) {
+            const idx = (wy * w + wx) * 4;
+            d[idx] = 0; d[idx + 1] = 0; d[idx + 2] = 0;
+          }
+        }
+      }
+
+      // BFS flood-fill from image edges to strip outer black background without touching inner monster shadows
+      const visited = new Uint8Array(w * h);
+      const queue = new Int32Array(w * h);
+      let head = 0, tail = 0;
+
+      const isBlackBg = (idx) => {
+        const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+        return r < 24 && g < 24 && b < 28;
+      };
+
+      const pushPixel = (x, y) => {
+        const pos = y * w + x;
+        if (visited[pos]) return;
+        const idx = pos * 4;
+        if (isBlackBg(idx)) {
+          visited[pos] = 1;
+          queue[tail++] = pos;
+        }
+      };
+
+      for (let x = 0; x < w; x++) { pushPixel(x, 0); pushPixel(x, h - 1); }
+      for (let y = 0; y < h; y++) { pushPixel(0, y); pushPixel(w - 1, y); }
+
+      while (head < tail) {
+        const pos = queue[head++];
+        const x = pos % w;
+        const y = (pos - x) / w;
+        d[pos * 4 + 3] = 0;
+
+        if (x > 0) pushPixel(x - 1, y);
+        if (x < w - 1) pushPixel(x + 1, y);
+        if (y > 0) pushPixel(x, y - 1);
+        if (y < h - 1) pushPixel(x, y + 1);
+      }
+
+      // Anti-alias edge feathering for smooth cutout edges
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const pos = y * w + x;
+          if (!visited[pos]) {
+            const idx = pos * 4;
+            const lum = (d[idx] + d[idx + 1] + d[idx + 2]) / 3;
+            if (lum < 35 && (visited[pos - 1] || visited[pos + 1] || visited[pos - w] || visited[pos + w])) {
+              d[idx + 3] = Math.floor((lum / 35) * 200);
+            }
+          }
+        }
+      }
+
+      cctx.putImageData(imgData, 0, 0);
+
+      // Trim empty transparent margins so feet sit directly on groundY
+      let minX = w, minY = h, maxX = 0, maxY = 0;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (d[(y * w + x) * 4 + 3] > 20) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      const cropW = Math.max(1, maxX - minX + 1);
+      const cropH = Math.max(1, maxY - minY + 1);
+      const trimmed = document.createElement("canvas");
+      trimmed.width = cropW;
+      trimmed.height = cropH;
+      trimmed.getContext("2d").drawImage(c, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
+
+      sticker.bodyCanvas = trimmed;
+      sticker.ready = true;
+    };
+    img.src = src + "?v=" + Date.now();
+    return sticker;
+  }
+
+  const p1Cutout = createCleanMonsterCutout("./p1.png", true);
+  const p2Cutout = createCleanMonsterCutout("./p2.png", true);
+
   const QUIZ_BANK = [
     { q: "Which mountain pass connects Kullu Valley with Lahaul and Spiti?", opts: ["Rohtang Pass", "Shipki La", "Nathu La", "Zoji La"], ans: 0 },
     { q: "What is the state animal of Himachal Pradesh?", opts: ["Musk Deer", "Snow Leopard", "Himalayan Tahr", "Red Panda"], ans: 1 },
@@ -244,13 +352,13 @@
     { q: "At what altitude is Kaza, the headquarters of Spiti, located?", opts: ["2,450 m", "3,800 m", "4,550 m", "1,900 m"], ans: 1 }
   ];
 
-  // Persistent wound coordinates relative to fighter torso center
+  // Persistent wound coordinates on monster body (kept until round/match ends)
   const BODY_PARTS = [
-    { id: "jaw",      label: "JAW",      ox: 14,  oy: -48 },
-    { id: "chest",    label: "CHEST",    ox: 10,  oy: -4  },
-    { id: "shoulder", label: "SHOULDER", ox: -14, oy: -22 },
-    { id: "ribs",     label: "RIBS",     ox: -6,  oy: 16  },
-    { id: "temple",   label: "HEAD",     ox: 4,   oy: -56 }
+    { id: "jaw",      label: "JAW",      ox: 16,  oy: -128 },
+    { id: "chest",    label: "CHEST",    ox: 6,   oy: -95  },
+    { id: "shoulder", label: "SHOULDER", ox: -22, oy: -112 },
+    { id: "abs",      label: "STOMACH",  ox: 8,   oy: -68  },
+    { id: "temple",   label: "HEAD",     ox: 2,   oy: -144 }
   ];
 
   const MAX_HP = 5;
@@ -381,7 +489,7 @@
     state.floatingTexts.push({ x, y, text, color, life: 1.0 });
   }
 
-  function spawnBlood(x, y, count = 36) {
+  function spawnBlood(x, y, count = 38) {
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 2.5 + Math.random() * 7;
@@ -396,7 +504,7 @@
   }
 
   function spawnShockwave(x, y, color) {
-    state.shockwaves.push({ x, y, r: 8, maxR: 62, color, life: 1.0 });
+    state.shockwaves.push({ x, y, r: 8, maxR: 65, color, life: 1.0 });
   }
 
   function drawStar(cx, cy, spikes, outerR, innerR, color) {
@@ -488,314 +596,112 @@
     ctx.stroke();
   }
 
-  function drawStickerOutline(drawPartsFn) {
+  function drawMonsterSticker(cutout, x, groundY, isLeft, wounds, isLoser, isWinner, recoil, dash, punchSwing, isDazed, time) {
     ctx.save();
-    const offsets = [
-      [-3, 0], [3, 0], [0, -3], [0, 3],
-      [-2, -2], [2, -2], [-2, 2], [2, 2]
-    ];
-    offsets.forEach(([ox, oy]) => {
-      ctx.save();
-      ctx.translate(ox, oy);
-      drawPartsFn(true);
-      ctx.restore();
-    });
-    ctx.restore();
-  }
-
-  function drawRiggedMonster(x, groundY, isLeft, wounds, isLoser, isWinner, recoil, dash, punchSwing, isDazed, time) {
-    ctx.save();
-    const flip = isLeft ? 1 : -1;
     const offsetX = isLeft ? (dash - recoil) : (recoil - dash);
     const drawX = x + offsetX;
 
-    // Ground contact shadow planted under feet
+    // Ground contact shadow directly under feet
     ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
     ctx.beginPath();
-    ctx.ellipse(drawX, groundY, 54, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(drawX, groundY, 56, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Persistent blood pool on floor when wounded or defeated
+    // Persistent blood pool on floor when wounded or knocked out
     if (isLoser || wounds.length >= 1) {
-      const poolRadius = isLoser ? 84 : Math.min(54, 18 + wounds.length * 9);
+      const poolRadius = isLoser ? 86 : Math.min(56, 20 + wounds.length * 9);
       ctx.fillStyle = "rgba(153, 27, 27, 0.9)";
       ctx.beginPath();
       ctx.ellipse(drawX, groundY, poolRadius, isLoser ? 11 : 6, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Subtle battle aura behind sticker
+    // Subtle energy aura behind monster
     if (!isLoser) {
-      const aura = ctx.createRadialGradient(drawX, groundY - 82, 12, drawX, groundY - 82, 92);
-      aura.addColorStop(0, isLeft ? "rgba(239, 68, 68, 0.28)" : "rgba(59, 130, 246, 0.28)");
+      const aura = ctx.createRadialGradient(drawX, groundY - 90, 12, drawX, groundY - 90, 96);
+      aura.addColorStop(0, isLeft ? "rgba(239, 68, 68, 0.30)" : "rgba(59, 130, 246, 0.30)");
       aura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(drawX, groundY - 82, 92, 0, Math.PI * 2);
+      ctx.arc(drawX, groundY - 90, 96, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Independent joint angles
-    const phase = isLeft ? 0 : 1.7;
-    const breathe = isLoser ? 0 : Math.sin(time * 0.005 + phase) * 2.4;
-    const tailAngle = isLoser ? 0 : Math.sin(time * 0.008 + phase) * 0.22;
-    const headTilt = isLoser
-      ? 0.2
-      : (isDazed ? Math.sin(time * 0.025) * 0.16 : Math.sin(time * 0.0045 + phase) * 0.07 - recoil * 0.015);
-    const backArmAngle = isLoser ? 0.5 : Math.sin(time * 0.006 + phase) * 0.16 - punchSwing * 0.4;
-    const frontArmAngle = isLoser
-      ? 0.8
-      : (punchSwing > 0.05 ? -1.45 * punchSwing : Math.sin(time * 0.006 + phase + 1) * 0.14);
+    const phase = isLeft ? 0 : 1.6;
+    const breatheScaleY = isLoser ? 1 : 1 + Math.sin(time * 0.0055 + phase) * 0.022;
+    const breatheScaleX = isLoser ? 1 : 1 - Math.sin(time * 0.0055 + phase) * 0.012;
+    const bodyLean = isLoser
+      ? (isLeft ? -1.42 : 1.42)
+      : (isLeft ? (punchSwing * 0.16 - recoil * 0.008) : (-punchSwing * 0.16 + recoil * 0.008));
 
-    if (isLoser) {
-      ctx.translate(drawX, groundY - 26);
-      ctx.rotate(isLeft ? -1.45 : 1.45);
-      ctx.scale(flip, 1);
-    } else {
-      ctx.translate(drawX, groundY);
-      ctx.scale(flip, 1);
+    const targetHeight = 185;
+    let drawW = 148;
+    let drawH = targetHeight;
+    if (cutout && cutout.ready && cutout.bodyCanvas) {
+      const ratio = cutout.bodyCanvas.width / cutout.bodyCanvas.height;
+      drawW = targetHeight * ratio;
     }
 
-    const primaryLight = isLeft ? "#ef4444" : "#3b82f6";
-    const primaryMid = isLeft ? "#b91c1c" : "#1d4ed8";
-    const primaryDark = isLeft ? "#7f1d1d" : "#1e3a8a";
-    const accentColor = isLeft ? "#f59e0b" : "#38bdf8";
-    const armorSteel = isLeft ? "#451a03" : "#334155";
-    const armorTrim = isLeft ? "#fbbf24" : "#93c5fd";
+    // Anchor pivot at feet (groundY) so feet stay firmly on the floor
+    ctx.translate(drawX, isLoser ? groundY - 34 : groundY + 2);
+    ctx.rotate(bodyLean);
+    ctx.scale(breatheScaleX, breatheScaleY);
 
-    const renderCharacterParts = (isSilhouette) => {
-      const fillOrWhite = (style) => (isSilhouette ? "#ffffff" : style);
-
-      // 1. Articulated Spiked Tail
+    if (cutout && cutout.ready && cutout.bodyCanvas) {
       ctx.save();
-      ctx.translate(-26, -46 + breathe * 0.5);
-      ctx.rotate(tailAngle);
-      ctx.fillStyle = fillOrWhite(primaryDark);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(-48, -8, -64, -38);
-      ctx.lineTo(-50, -34);
-      ctx.lineTo(-54, -48);
-      ctx.quadraticCurveTo(-34, -22, 4, -14);
-      ctx.closePath();
-      ctx.fill();
+      // Crisp white die-cut sticker outline around the real monster artwork
+      ctx.shadowColor = "rgba(255, 255, 255, 0.9)";
+      ctx.shadowBlur = 4;
+      ctx.drawImage(cutout.bodyCanvas, -drawW / 2, -drawH, drawW, drawH);
       ctx.restore();
+    }
 
-      // 2. Back Arm & Spiked Fist
+    // Articulated forward-swinging punch arm & spiked gauntlet overlay during attack
+    if (punchSwing > 0.05 && !isLoser) {
       ctx.save();
-      ctx.translate(18, -104 + breathe);
-      ctx.rotate(backArmAngle);
-      ctx.fillStyle = fillOrWhite(primaryDark);
-      ctx.beginPath();
-      ctx.roundRect(-8, -4, 18, 42, 8);
-      ctx.fill();
-      // Heavy Spiked Knuckle Fist
-      ctx.fillStyle = fillOrWhite(armorSteel);
-      ctx.beginPath();
-      ctx.roundRect(-11, 28, 24, 20, 7);
-      ctx.fill();
-      ctx.fillStyle = fillOrWhite("#f8fafc");
-      [-6, 1, 8].forEach(sx => {
-        ctx.beginPath();
-        ctx.moveTo(sx, 48);
-        ctx.lineTo(sx + 2, 54);
-        ctx.lineTo(sx + 5, 48);
-        ctx.fill();
-      });
-      ctx.restore();
+      const dir = isLeft ? 1 : -1;
+      ctx.translate(dir * 16, -112);
+      ctx.rotate(dir * (-0.35 + punchSwing * 0.45));
 
-      // 3. Planted Muscular Legs & Armored Greaves
-      ctx.fillStyle = fillOrWhite(primaryDark);
-      ctx.beginPath();
-      ctx.roundRect(-24, -56, 22, 52, 8);
-      ctx.fill();
-      ctx.fillStyle = fillOrWhite(armorSteel);
-      ctx.beginPath();
-      ctx.roundRect(-26, -28, 25, 24, 6);
-      ctx.fill();
-
-      ctx.fillStyle = fillOrWhite(primaryMid);
-      ctx.beginPath();
-      ctx.roundRect(4, -54, 24, 50, 8);
-      ctx.fill();
-      ctx.fillStyle = fillOrWhite(armorSteel);
-      ctx.beginPath();
-      ctx.roundRect(3, -26, 26, 22, 6);
-      ctx.fill();
-
-      ctx.fillStyle = fillOrWhite("#f8fafc");
-      [-24, -14, 18, 26].forEach(cx => {
-        ctx.beginPath();
-        ctx.moveTo(cx, -5);
-        ctx.lineTo(cx + 8, 0);
-        ctx.lineTo(cx, 0);
-        ctx.fill();
-      });
-
-      // 4. Torso, Dorsal Spikes & Chest Plate
-      ctx.save();
-      ctx.translate(0, -84 + breathe);
-
-      ctx.fillStyle = fillOrWhite(accentColor);
-      [[-24, -28, -50, -36, -30, -10], [-30, -4, -56, -6, -32, 14]].forEach(pts => {
-        ctx.beginPath();
-        ctx.moveTo(pts[0], pts[1]);
-        ctx.lineTo(pts[2], pts[3]);
-        ctx.lineTo(pts[4], pts[5]);
-        ctx.fill();
-      });
-
-      const torsoGrad = ctx.createLinearGradient(-30, -38, 34, 38);
-      torsoGrad.addColorStop(0, primaryLight);
-      torsoGrad.addColorStop(0.6, primaryMid);
-      torsoGrad.addColorStop(1, primaryDark);
-      ctx.fillStyle = fillOrWhite(torsoGrad);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 34, 42, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = fillOrWhite(isLeft ? "#fca5a5" : armorSteel);
-      ctx.beginPath();
-      ctx.ellipse(11, 2, 18, 27, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (!isSilhouette) {
-        ctx.strokeStyle = armorTrim;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, -4); ctx.lineTo(24, -4);
-        ctx.moveTo(2, 10); ctx.lineTo(22, 10);
-        ctx.stroke();
+      // Muscular forearm thrusting forward
+      const armGrad = ctx.createLinearGradient(0, -10, dir * 68, 10);
+      if (isLeft) {
+        armGrad.addColorStop(0, "#b91c1c");
+        armGrad.addColorStop(1, "#ef4444");
+      } else {
+        armGrad.addColorStop(0, "#1d4ed8");
+        armGrad.addColorStop(1, "#3b82f6");
       }
-
-      ctx.fillStyle = fillOrWhite("#1e293b");
-      ctx.fillRect(-30, 30, 60, 10);
-      ctx.fillStyle = fillOrWhite(armorTrim);
+      ctx.fillStyle = armGrad;
       ctx.beginPath();
-      ctx.arc(10, 35, 7, 0, Math.PI * 2);
+      ctx.roundRect(dir > 0 ? 0 : -62, -11, 62, 22, 10);
       ctx.fill();
+
+      // Heavy armored fist + knuckle spikes
+      ctx.fillStyle = isLeft ? "#451a03" : "#1e293b";
+      ctx.strokeStyle = isLeft ? "#fbbf24" : "#93c5fd";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(dir > 0 ? 52 : -78, -14, 26, 28, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Speed slash lines around punching fist
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(dir * 25, -20); ctx.lineTo(dir * 75, -20);
+      ctx.moveTo(dir * 35, 20);  ctx.lineTo(dir * 82, 20);
+      ctx.stroke();
       ctx.restore();
-
-      // 5. Articulated Head, Horns & Glowing Eyes
-      ctx.save();
-      ctx.translate(6, -134 + breathe);
-      ctx.rotate(headTilt);
-
-      ctx.fillStyle = fillOrWhite("#cbd5e1");
-      ctx.beginPath();
-      ctx.moveTo(4, -16);
-      ctx.quadraticCurveTo(22, -36, 16, -48);
-      ctx.quadraticCurveTo(8, -32, -2, -18);
-      ctx.fill();
-
-      ctx.fillStyle = fillOrWhite(primaryLight);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 24, 21, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = fillOrWhite(primaryMid);
-      ctx.beginPath();
-      ctx.roundRect(6, -4, 22, 16, 6);
-      ctx.fill();
-
-      ctx.fillStyle = fillOrWhite("#ffffff");
-      ctx.beginPath();
-      ctx.moveTo(18, 12); ctx.lineTo(21, 18); ctx.lineTo(24, 12);
-      ctx.moveTo(11, 12); ctx.lineTo(14, 17); ctx.lineTo(17, 12);
-      ctx.fill();
-
-      ctx.fillStyle = fillOrWhite("#f8fafc");
-      ctx.beginPath();
-      ctx.moveTo(-8, -14);
-      ctx.quadraticCurveTo(-24, -36, -14, -52);
-      ctx.quadraticCurveTo(-2, -34, 2, -16);
-      ctx.fill();
-
-      if (!isSilhouette) {
-        if (isLoser) {
-          ctx.strokeStyle = "#090d16";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(6, -8); ctx.lineTo(14, 0);
-          ctx.moveTo(14, -8); ctx.lineTo(6, 0);
-          ctx.stroke();
-        } else {
-          ctx.fillStyle = isLeft ? "#fef08a" : "#7dd3fc";
-          ctx.shadowColor = isLeft ? "#facc15" : "#38bdf8";
-          ctx.shadowBlur = 10;
-          ctx.beginPath();
-          ctx.ellipse(11, -4, 5.5, 3.2, -0.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.shadowBlur = 0;
-        }
-      }
-      ctx.restore();
-
-      // 6. Articulated Front Punching Arm + Heavy Spiked Gauntlet (no weapons)
-      ctx.save();
-      ctx.translate(-8, -104 + breathe);
-      ctx.rotate(frontArmAngle);
-
-      // Shoulder pauldron
-      ctx.fillStyle = fillOrWhite(armorSteel);
-      ctx.beginPath();
-      ctx.arc(0, 0, 17, Math.PI * 0.85, Math.PI * 2.15);
-      ctx.fill();
-      if (!isSilhouette) {
-        ctx.strokeStyle = armorTrim;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-
-      // Upper arm
-      ctx.fillStyle = fillOrWhite(primaryLight);
-      ctx.beginPath();
-      ctx.roundRect(-9, 2, 20, 32, 8);
-      ctx.fill();
-
-      // Forearm & Massive Spiked Fist
-      ctx.save();
-      ctx.translate(2, 30);
-      ctx.rotate(punchSwing > 0.05 ? 0.15 : -0.55);
-      ctx.fillStyle = fillOrWhite(primaryMid);
-      ctx.beginPath();
-      ctx.roundRect(-8, 0, 18, 28, 7);
-      ctx.fill();
-
-      // Heavy Spiked Fist
-      ctx.fillStyle = fillOrWhite(armorSteel);
-      ctx.beginPath();
-      ctx.roundRect(-11, 20, 26, 22, 8);
-      ctx.fill();
-      if (!isSilhouette) {
-        ctx.strokeStyle = armorTrim;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-
-      // Knuckle spikes
-      ctx.fillStyle = fillOrWhite("#f8fafc");
-      [-6, 1, 8].forEach(sx => {
-        ctx.beginPath();
-        ctx.moveTo(sx, 42);
-        ctx.lineTo(sx + 2.5, 50);
-        ctx.lineTo(sx + 5, 42);
-        ctx.fill();
-      });
-      ctx.restore();
-      ctx.restore();
-    };
-
-    // Draw clean die-cut white sticker outline and articulated monster
-    drawStickerOutline(renderCharacterParts);
-    renderCharacterParts(false);
+    }
 
     // Spinning stars over head when punched/dazed
     if (isDazed && !isLoser) {
-      const orbitY = -168 + breathe;
+      const orbitY = -drawH - 6;
       for (let s = 0; s < 3; s++) {
         const angle = time * 0.012 + (s * Math.PI * 2) / 3;
-        const sx = 6 + Math.cos(angle) * 26;
+        const sx = Math.cos(angle) * 28;
         const sy = orbitY + Math.sin(angle) * 7;
         drawStar(sx, sy, 5, 7, 3.2, "#fde047");
       }
@@ -805,39 +711,38 @@
     if (isWinner) {
       ctx.fillStyle = "#facc15";
       ctx.beginPath();
-      ctx.moveTo(-12, -166 + breathe);
-      ctx.lineTo(-6, -184 + breathe);
-      ctx.lineTo(4, -172 + breathe);
-      ctx.lineTo(14, -184 + breathe);
-      ctx.lineTo(20, -166 + breathe);
+      ctx.moveTo(-16, -drawH - 2);
+      ctx.lineTo(-9, -drawH - 20);
+      ctx.lineTo(0, -drawH - 8);
+      ctx.lineTo(9, -drawH - 20);
+      ctx.lineTo(16, -drawH - 2);
       ctx.closePath();
       ctx.fill();
     }
 
-    // Persistent wounds, bruises & dripping blood that remain until the match ends
+    // Persistent wounds, bruises & dripping blood that remain until the round/match ends
     wounds.forEach((w, idx) => {
-      const wy = -84 + w.oy;
+      const wx = isLeft ? w.ox : -w.ox;
+      const wy = w.oy;
 
-      // Dark red bruise & claw gash
       ctx.fillStyle = "rgba(127, 29, 29, 0.72)";
       ctx.beginPath();
-      ctx.ellipse(w.ox, wy, 12, 9, 0.3, 0, Math.PI * 2);
+      ctx.ellipse(wx, wy, 11, 8, 0.3, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.strokeStyle = "#450a0a";
       ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.moveTo(w.ox - 8, wy - 7);
-      ctx.lineTo(w.ox + 8, wy + 7);
-      ctx.moveTo(w.ox + 7, wy - 7);
-      ctx.lineTo(w.ox - 7, wy + 7);
+      ctx.moveTo(wx - 7, wy - 6);
+      ctx.lineTo(wx + 7, wy + 6);
+      ctx.moveTo(wx + 6, wy - 6);
+      ctx.lineTo(wx - 6, wy + 6);
       ctx.stroke();
 
-      // Continuous dripping blood drop from each persistent wound
       const drip = ((time * 0.025 + idx * 11) % 18);
       ctx.fillStyle = "#ef4444";
       ctx.beginPath();
-      ctx.arc(w.ox, wy + 6 + drip, 2.8, 0, Math.PI * 2);
+      ctx.arc(wx, wy + 6 + drip, 2.8, 0, Math.PI * 2);
       ctx.fill();
     });
 
@@ -848,7 +753,7 @@
     const w = canvas.width / window.devicePixelRatio;
     const h = canvas.height / window.devicePixelRatio;
     const groundY = h - 26;
-    const maxDash = isFeint ? w * 0.22 : w * 0.38;
+    const maxDash = isFeint ? w * 0.22 : w * 0.36;
 
     playSound("whoosh");
 
@@ -860,7 +765,7 @@
       progress: 0,
       impactTriggered: false,
       impactX: fromLeft ? w * 0.72 : w * 0.28,
-      impactY: groundY - 95,
+      impactY: groundY - 105,
       onImpact
     };
   }
@@ -1040,12 +945,10 @@
     if (state.p1Recoil > 0) state.p1Recoil *= 0.82;
     if (state.p2Recoil > 0) state.p2Recoil *= 0.82;
 
-    // Update dash & punch swing animation
     if (state.punchAction) {
       const pa = state.punchAction;
       pa.progress += 0.055;
       const t = Math.min(1, pa.progress);
-      // Forward dash up to 0.5, then return back to 1.0
       const curve = t < 0.5 ? (t * 2) : (1 - (t - 0.5) * 2);
       const currentDash = pa.maxDash * curve;
       const swing = t < 0.65 ? Math.sin((t / 0.65) * Math.PI) : 0;
@@ -1082,10 +985,9 @@
     const p1Dazed = time < state.p1DazedUntil;
     const p2Dazed = time < state.p2DazedUntil;
 
-    drawRiggedMonster(w * 0.25, groundY, true, state.p1Wounds, p1Loser, p1Winner, state.p1Recoil, state.p1Dash, state.p1PunchSwing, p1Dazed, time);
-    drawRiggedMonster(w * 0.75, groundY, false, state.p2Wounds, p2Loser, p2Winner, state.p2Recoil, state.p2Dash, state.p2PunchSwing, p2Dazed, time);
+    drawMonsterSticker(p1Cutout, w * 0.25, groundY, true, state.p1Wounds, p1Loser, p1Winner, state.p1Recoil, state.p1Dash, state.p1PunchSwing, p1Dazed, time);
+    drawMonsterSticker(p2Cutout, w * 0.75, groundY, false, state.p2Wounds, p2Loser, p2Winner, state.p2Recoil, state.p2Dash, state.p2PunchSwing, p2Dazed, time);
 
-    // Draw punch shockwaves
     state.shockwaves.forEach(sw => {
       sw.r += 3.5;
       sw.life -= 0.06;
@@ -1102,7 +1004,6 @@
     });
     state.shockwaves = state.shockwaves.filter(sw => sw.life > 0);
 
-    // Draw flying blood drops
     state.particles.forEach(pt => {
       pt.x += pt.vx;
       pt.y += pt.vy;
@@ -1117,7 +1018,6 @@
     });
     state.particles = state.particles.filter(pt => pt.life > 0);
 
-    // Draw floating damage numbers
     state.floatingTexts.forEach(ft => {
       ft.y -= 1.1;
       ft.life -= 0.022;
