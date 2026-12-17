@@ -5,7 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Himalayan Expedition - 15 Milestone 3D Quiz</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -320,7 +327,10 @@
     </div>
   </div>
 
-<script>
+<script type="module">
+  import * as THREE from "three";
+  import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
   // Telegram Mini App initialization
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   if (tg) {
@@ -386,7 +396,7 @@
     },
     {
       num: 2, name: "Pine Suspension Bridge", alt: 2600, zone: 0, diff: "easy",
-      rewardTitle: "TRAIL LANTERN", rewardDesc: "Lantern glow upgraded on backpack",
+      rewardTitle: "TRAIL LANTERN", rewardDesc: "Lantern glow upgraded",
       coins: 60, upgrade: "lantern",
       q: "Vridh Sukh-Dekhbhal Yojana (Dec 2026) supports which group?",
       opts: ["School children", "Elderly care", "Farmers", "Tourists"], ans: 1
@@ -407,7 +417,7 @@
     },
     {
       num: 5, name: "Foggy Hairpin", alt: 3800, zone: 1, diff: "medium",
-      rewardTitle: "WIND CLOAK", rewardDesc: "Speed boost cloak equipped",
+      rewardTitle: "WIND CLOAK", rewardDesc: "Speed aura equipped",
       coins: 100, upgrade: "cloak",
       q: "The PEHEL scheme (2026) in HP is designed for whom?",
       opts: ["IT startups", "Pastoralists", "Hotel owners", "Apple exporters"], ans: 1
@@ -486,10 +496,10 @@
 
   // Climate zone visual palettes
   const ZONES = [
-    { name: "Pine Gorge",    sky: 0x6f96b8, fog: 0x89a9c4, fogD: 0.017, light: 0xfff3d6, lightI: 1.35, amb: 0x6c88a3, ambI: 0.75, ground: 0x3b4d3e, snowColor: 0xe2e8f0 },
-    { name: "Slate Ridge",   sky: 0xb8683a, fog: 0xc2774b, fogD: 0.019, light: 0xffb36b, lightI: 1.5,  amb: 0x734936, ambI: 0.7,  ground: 0x4b4642, snowColor: 0xfed7aa },
-    { name: "Glacier Gate",  sky: 0x101c33, fog: 0x152542, fogD: 0.022, light: 0x8fb8ff, lightI: 1.0,  amb: 0x26395c, ambI: 0.65, ground: 0x2c3b4f, snowColor: 0xe0f2fe },
-    { name: "Aurora Summit", sky: 0x0b1f2e, fog: 0x133344, fogD: 0.016, light: 0xffdfa0, lightI: 1.45, amb: 0x1e5c58, ambI: 0.85, ground: 0x465c69, snowColor: 0x99f6e4 }
+    { name: "Pine Gorge",    sky: 0x6f96b8, fog: 0x89a9c4, fogD: 0.016, light: 0xfff3d6, lightI: 1.45, amb: 0x6c88a3, ambI: 0.9,  ground: 0x3b4d3e, snowColor: 0xe2e8f0 },
+    { name: "Slate Ridge",   sky: 0xb8683a, fog: 0xc2774b, fogD: 0.018, light: 0xffb36b, lightI: 1.6,  amb: 0x734936, ambI: 0.85, ground: 0x4b4642, snowColor: 0xfed7aa },
+    { name: "Glacier Gate",  sky: 0x101c33, fog: 0x152542, fogD: 0.020, light: 0x8fb8ff, lightI: 1.2,  amb: 0x26395c, ambI: 0.8,  ground: 0x2c3b4f, snowColor: 0xe0f2fe },
+    { name: "Aurora Summit", sky: 0x0b1f2e, fog: 0x133344, fogD: 0.015, light: 0xffdfa0, lightI: 1.55, amb: 0x1e5c58, ambI: 0.95, ground: 0x465c69, snowColor: 0x99f6e4 }
   ];
 
   // Load saved progress
@@ -519,7 +529,6 @@
     speed: 0.0,
     boostTimer: 0,
     shakeTimer: 0,
-    travelDist: 0,
     lanternLevel: 1,
     hasCloak: false,
     hasBoots: false
@@ -532,19 +541,25 @@
   scene.fog = new THREE.FogExp2(ZONES[0].fog, ZONES[0].fogD);
 
   const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 180);
-  camera.position.set(0, 3.3, 7.6);
-  camera.lookAt(0, 1.8, -10);
+  camera.position.set(0, 3.0, 6.2);
+  camera.lookAt(0, 1.6, -10);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
   const ambientLight = new THREE.AmbientLight(ZONES[0].amb, ZONES[0].ambI);
   scene.add(ambientLight);
 
+  const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.78);
+  scene.add(hemiLight);
+
   const dirLight = new THREE.DirectionalLight(ZONES[0].light, ZONES[0].lightI);
-  dirLight.position.set(14, 24, 12);
+  dirLight.position.set(12, 22, 10);
+  dirLight.castShadow = true;
   scene.add(dirLight);
 
   // Subtle aurora ribbons (visible in Zone 3)
@@ -565,34 +580,78 @@
   const trail = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 160, 8, 24), trailMat);
   trail.rotation.x = -Math.PI / 2;
   trail.position.set(0, 0, -60);
+  trail.receiveShadow = true;
   scene.add(trail);
 
-  // Left & Right jagged cliff ridges scrolling past
+  // Layered rocky mountain slopes with snow caps (replaces dark pyramid cones)
   const ridgeObjects = [];
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x2e3338, roughness: 0.95 });
-  const pineMat = new THREE.MeshStandardMaterial({ color: 0x1c3a2c, roughness: 0.9 });
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: 0x4b5563,
+    roughness: 0.92,
+    metalness: 0.05,
+    flatShading: true
+  });
+  const snowCapMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.78,
+    metalness: 0.04,
+    flatShading: true
+  });
+  const pineMat = new THREE.MeshStandardMaterial({ color: 0x204032, roughness: 0.9, flatShading: true });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.9 });
 
-  for (let i = 0; i < 28; i++) {
-    const zPos = -i * 5.2;
-    [-1, 1].forEach((side) => {
-      const h = 4 + Math.random() * 11;
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(3.5 + Math.random() * 3, h, 5), rockMat);
-      peak.position.set(side * (6.2 + Math.random() * 5.5), h / 2 - 1.2, zPos);
-      peak.rotation.y = Math.random() * Math.PI;
-      scene.add(peak);
-      ridgeObjects.push(peak);
+  function createMountainRidge(side) {
+    const group = new THREE.Group();
 
-      if (Math.random() > 0.35) {
+    // Wide irregular rocky cliff base
+    const geo = new THREE.DodecahedronGeometry(4.2 + Math.random() * 2.5, 1);
+    const pos = geo.attributes.position;
+    for (let v = 0; v < pos.count; v++) {
+      const vx = pos.getX(v);
+      const vy = pos.getY(v);
+      const vz = pos.getZ(v);
+      const noise = Math.sin(vx * 1.7 + vz * 1.3) * 0.45;
+      pos.setXYZ(v, vx * 1.35 + noise, vy > 0 ? vy * 1.55 + noise : vy * 0.4, vz * 1.15);
+    }
+    geo.computeVertexNormals();
+
+    const rock = new THREE.Mesh(geo, rockMat);
+    rock.receiveShadow = true;
+    group.add(rock);
+
+    // Snow patch / cap on upper slope
+    const capGeo = new THREE.DodecahedronGeometry(2.4 + Math.random() * 1.1, 1);
+    const capPos = capGeo.attributes.position;
+    for (let v = 0; v < capPos.count; v++) {
+      capPos.setY(v, capPos.getY(v) * 0.6);
+    }
+    capGeo.computeVertexNormals();
+    const snowCap = new THREE.Mesh(capGeo, snowCapMat);
+    snowCap.position.set(side * -0.4, 4.4 + Math.random() * 1.2, 0);
+    group.add(snowCap);
+
+    return group;
+  }
+
+  for (let i = 0; i < 24; i++) {
+    const zPos = -i * 6.0;
+    [-1, 1].forEach((side) => {
+      const ridge = createMountainRidge(side);
+      ridge.position.set(side * (9.2 + Math.random() * 4.5), 0.2, zPos);
+      ridge.rotation.y = Math.random() * Math.PI;
+      scene.add(ridge);
+      ridgeObjects.push(ridge);
+
+      if (Math.random() > 0.3) {
         const tree = new THREE.Group();
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 1.1, 6), trunkMat);
-        trunk.position.y = 0.55;
-        const foliage1 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.2, 6), pineMat);
-        foliage1.position.y = 1.9;
-        const foliage2 = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.8, 6), pineMat);
-        foliage2.position.y = 2.9;
-        tree.add(trunk, foliage1, foliage2);
-        tree.position.set(side * (3.9 + Math.random() * 1.6), 0, zPos + (Math.random() - 0.5) * 2);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 1.0, 6), trunkMat);
+        trunk.position.y = 0.5;
+        const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.2, 7), pineMat);
+        f1.position.y = 1.8;
+        const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.7, 7), pineMat);
+        f2.position.y = 2.8;
+        tree.add(trunk, f1, f2);
+        tree.position.set(side * (4.1 + Math.random() * 1.8), 0, zPos + (Math.random() - 0.5) * 2.5);
         scene.add(tree);
         ridgeObjects.push(tree);
       }
@@ -617,57 +676,81 @@
   gateGroup.position.set(0, 0, -28);
   scene.add(gateGroup);
 
-  // Grounded 3D Mountaineer (facing away toward the summit)
-  const player = new THREE.Group();
-  const jacketMat = new THREE.MeshStandardMaterial({ color: 0x263340, roughness: 0.78 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.85 });
-  const packMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.85 });
-  const bootMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
-  const cloakMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7, side: THREE.DoubleSide });
+  // Player container anchored on trail for lights and upgrades
+  const playerRoot = new THREE.Group();
+  playerRoot.position.set(0, 0, 1.4);
+  scene.add(playerRoot);
 
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.02, 0.46), jacketMat);
-  torso.position.y = 1.48;
+  const lanternLight = new THREE.PointLight(0xffb74d, 1.6, 12);
+  lanternLight.position.set(0.35, 1.45, 0.65);
+  playerRoot.add(lanternLight);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 14), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 }));
-  head.position.y = 2.22;
-
-  const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.74, 0.34), packMat);
-  backpack.position.set(0, 1.52, 0.36);
-
-  const lanternMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.11, 10, 10),
-    new THREE.MeshBasicMaterial({ color: 0xfde047 })
+  const frostAura = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.95, 24),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0, side: THREE.DoubleSide })
   );
-  lanternMesh.position.set(0.26, 1.25, 0.52);
+  frostAura.rotation.x = -Math.PI / 2;
+  frostAura.position.y = 0.04;
+  playerRoot.add(frostAura);
 
-  const lanternLight = new THREE.PointLight(0xffb74d, 1.5, 11);
-  lanternLight.position.set(0.26, 1.35, 0.7);
+  // Load real animated GLB character model from repository root
+  let mixer = null;
+  let activeAction = null;
+  let heroModel = null;
 
-  const cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.15), cloakMat);
-  cloak.position.set(0, 1.38, 0.56);
-  cloak.rotation.x = 0.28;
-  cloak.visible = false;
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.load(
+    "./hero.glb?v=" + Date.now(),
+    (gltf) => {
+      heroModel = gltf.scene;
 
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.92, 0.3), pantsMat);
-  legL.position.set(-0.22, 0.48, 0);
-  const legR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.92, 0.3), pantsMat);
-  legR.position.set(0.22, 0.48, 0);
+      heroModel.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
 
-  const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.42), bootMat);
-  bootL.position.set(0, -0.44, -0.06);
-  legL.add(bootL);
-  const bootR = bootL.clone();
-  legR.add(bootR);
+      const box = new THREE.Box3().setFromObject(heroModel);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
 
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.78, 0.24), jacketMat);
-  armL.position.set(-0.55, 1.48, 0);
-  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.78, 0.24), jacketMat);
-  armR.position.set(0.55, 1.48, 0);
+      if (size.y > 0) {
+        const targetHeight = 2.15;
+        const scaleFactor = targetHeight / size.y;
+        heroModel.scale.setScalar(scaleFactor);
 
-  player.add(torso, head, backpack, lanternMesh, lanternLight, cloak, legL, legR, armL, armR);
-  player.position.set(0, 0, 1.4);
-  player.rotation.x = 0.08;
-  scene.add(player);
+        const scaledBox = new THREE.Box3().setFromObject(heroModel);
+        heroModel.position.set(
+          -center.x * scaleFactor,
+          -scaledBox.min.y,
+          -center.z * scaleFactor
+        );
+      }
+
+      // Face away from the camera toward the summit
+      heroModel.rotation.y = Math.PI;
+      playerRoot.add(heroModel);
+
+      if (gltf.animations && gltf.animations.length > 0) {
+        mixer = new THREE.AnimationMixer(heroModel);
+        const preferredClip =
+          gltf.animations.find((c) => /run/i.test(c.name)) ||
+          gltf.animations.find((c) => /walk/i.test(c.name)) ||
+          gltf.animations[0];
+
+        activeAction = mixer.clipAction(preferredClip);
+        activeAction.play();
+      }
+    },
+    undefined,
+    (error) => {
+      console.error("Failed to load hero.glb:", error);
+      showToast("MODEL LOAD ERROR", "Ensure hero.glb is uploaded to the repo root");
+    }
+  );
 
   // Atmospheric particles (snow/mist/embers)
   const particleCount = 160;
@@ -789,7 +872,6 @@
       flashFx("radial-gradient(circle, rgba(251,191,36,0.35), transparent)");
       state.boostTimer = 1.15;
 
-      // Apply milestone rewards
       const gained = m.coins * state.mult;
       state.coins += gained;
       if (m.shield) state.shields += m.shield;
@@ -798,23 +880,20 @@
       if (m.mult) state.mult = m.mult;
       if (m.upgrade === "lantern") {
         state.lanternLevel = 2;
-        lanternLight.intensity = 3.2;
+        lanternLight.intensity = 3.4;
         lanternLight.distance = 22;
       }
       if (m.upgrade === "cloak") {
         state.hasCloak = true;
-        cloak.visible = true;
       }
       if (m.upgrade === "boots") {
         state.hasBoots = true;
-        bootMat.emissive = new THREE.Color(0x38bdf8);
-        bootMat.emissiveIntensity = 0.85;
+        frostAura.material.opacity = 0.65;
       }
 
       showToast(m.rewardTitle, `${m.rewardDesc} (+${gained} coins)`);
       updateHUD();
 
-      // Advance gate visually and move to next milestone
       setTimeout(() => {
         if (m.num >= MILESTONES.length) {
           finishRun(true);
@@ -920,28 +999,31 @@
     state.lanternLevel = 1;
     state.hasCloak = false;
     state.hasBoots = false;
-    cloak.visible = false;
-    lanternLight.intensity = 1.5;
-    bootMat.emissive = new THREE.Color(0x000000);
+    lanternLight.intensity = 1.6;
+    frostAura.material.opacity = 0.0;
     gateGroup.position.z = -30;
     renderQuestion();
   }
 
-  // Main animation loop (continuous 3D movement so the world never feels frozen)
+  // Expose handlers for inline HTML onclick attributes
+  window.startExpedition = startExpedition;
+  window.useFiftyFifty = useFiftyFifty;
+  window.useTimeFreeze = useTimeFreeze;
+  window.pickUpgrade = pickUpgrade;
+
+  // Main animation loop
   const clock = new THREE.Clock();
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.elapsedTime;
 
-    // Update 15-second oxygen timer while active
     if (state.active && !state.paused) {
       state.timeLeftMs -= dt * 1000;
       const pct = Math.max(0, (state.timeLeftMs / QUESTION_TIME_MS) * 100);
       document.getElementById("timer-fill").style.width = `${Math.min(100, pct)}%`;
       document.getElementById("timer-sec").textContent = `${Math.ceil(Math.max(0, state.timeLeftMs) / 1000)}s`;
 
-      // Subtle camera tension zoom when under 5 seconds
       const targetFov = state.timeLeftMs < 5000 ? 52 : 58;
       camera.fov += (targetFov - camera.fov) * 0.06;
       camera.updateProjectionMatrix();
@@ -951,7 +1033,6 @@
       }
     }
 
-    // Determine forward travel speed (boost on right answer, steady cruise while deciding)
     let targetSpeed = 4.2;
     if (state.boostTimer > 0) {
       state.boostTimer -= dt;
@@ -961,31 +1042,26 @@
     }
     state.speed += (targetSpeed - state.speed) * 0.08;
 
-    // Scroll cliff ridges & trees
+    if (mixer) {
+      const animSpeed = state.boostTimer > 0 ? 1.55 : (state.active ? 1.05 : 0.72);
+      mixer.update(dt * animSpeed);
+    }
+
+    if (state.hasBoots) {
+      frostAura.rotation.z += dt * 1.8;
+    }
+
     ridgeObjects.forEach((obj) => {
       obj.position.z += state.speed * dt;
       if (obj.position.z > 10) {
-        obj.position.z -= 145;
+        obj.position.z -= 144;
       }
     });
 
-    // Slowly bring milestone gate closer
     if (gateGroup.position.z < -8) {
       gateGroup.position.z += (state.boostTimer > 0 ? state.speed * 1.4 : state.speed * 0.12) * dt;
     }
 
-    // Animate grounded mountaineer stride & cloak wind ripple
-    const stride = elapsed * (state.speed * 1.35);
-    legL.rotation.x = Math.sin(stride) * 0.42;
-    legR.rotation.x = -Math.sin(stride) * 0.42;
-    armL.rotation.x = -Math.sin(stride) * 0.36;
-    armR.rotation.x = Math.sin(stride) * 0.36;
-    player.position.y = Math.abs(Math.sin(stride)) * 0.07;
-    if (state.hasCloak) {
-      cloak.rotation.x = 0.28 + Math.sin(elapsed * 8) * 0.08 + (state.boostTimer > 0 ? 0.3 : 0);
-    }
-
-    // Scroll snow/mist particles
     const pos = pGeo.attributes.position.array;
     for (let i = 0; i < particleCount; i++) {
       pos[i * 3 + 1] -= (1.2 + state.speed * 0.12) * dt;
@@ -995,20 +1071,18 @@
     }
     pGeo.attributes.position.needsUpdate = true;
 
-    // Gentle aurora sway
     auroraGroup.children.forEach((r, i) => {
       r.position.x = (i - 1) * 14 + Math.sin(elapsed * 0.4 + i) * 3;
     });
 
-    // Camera follow & impact shake
     let shakeX = 0, shakeY = 0;
     if (state.shakeTimer > 0) {
       state.shakeTimer -= dt;
       shakeX = (Math.random() - 0.5) * 0.36;
       shakeY = (Math.random() - 0.5) * 0.28;
     }
-    camera.position.set(shakeX, 3.25 + shakeY, state.boostTimer > 0 ? 6.9 : 7.6);
-    camera.lookAt(0, 1.8, -10);
+    camera.position.set(shakeX, 3.0 + shakeY, state.boostTimer > 0 ? 5.6 : 6.2);
+    camera.lookAt(0, 1.5, -10);
 
     renderer.render(scene, camera);
   }
