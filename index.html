@@ -3,141 +3,179 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>1v1 Monster Battle Arena</title>
+  <title>Himalayan Expedition - 15 Milestone 3D Quiz</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-    body {
-      background: #07090f;
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070b12;
       color: #f8fafc;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      overflow: hidden;
     }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* Top Minimal HUD */
     #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      padding: 10px 12px 8px;
+      background: linear-gradient(180deg, rgba(6, 10, 18, 0.85) 0%, rgba(6, 10, 18, 0) 100%);
+      pointer-events: none;
+    }
+    .hud-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 12px;
-      background: linear-gradient(180deg, #111827 0%, #090d16 100%);
-      border-bottom: 1px solid #334155;
       gap: 8px;
-      z-index: 5;
+      margin-bottom: 6px;
     }
-    .fighter-hud { flex: 1; }
-    .fighter-hud.right { text-align: right; }
-    .fighter-name { font-size: 12px; font-weight: 800; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.4px; }
-    .p1-text { color: #f87171; text-shadow: 0 0 8px rgba(239, 68, 68, 0.5); }
-    .p2-text { color: #60a5fa; text-shadow: 0 0 8px rgba(59, 130, 246, 0.5); }
-    .hp-track {
-      width: 100%;
-      height: 13px;
-      background: #1e293b;
-      border-radius: 6px;
-      overflow: hidden;
-      border: 1.5px solid #475569;
-      box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
-    }
-    .hp-fill { height: 100%; transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
-    #p1-hp { background: linear-gradient(90deg, #991b1b, #ef4444, #fca5a5); width: 100%; }
-    #p2-hp { background: linear-gradient(90deg, #93c5fd, #3b82f6, #1d4ed8); width: 100%; float: right; }
-    #center-hud {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
-    }
-    #round-badge {
-      background: linear-gradient(135deg, #78350f, #451a03);
-      border: 1px solid #f59e0b;
-      color: #fde047;
+    .pill {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      backdrop-filter: blur(8px);
+      padding: 4px 10px;
+      border-radius: 999px;
       font-size: 11px;
-      font-weight: 900;
-      padding: 3px 10px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-    #combo-badge {
-      font-size: 10px;
       font-weight: 800;
-      color: #fb923c;
-      min-height: 13px;
-    }
-    #arena-wrap {
-      position: relative;
-      flex: 1;
-      width: 100%;
-      overflow: hidden;
-    }
-    canvas { display: block; width: 100%; height: 100%; }
-    #flash-overlay {
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(circle, rgba(239,68,68,0.45) 0%, rgba(127,29,29,0.7) 100%);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.15s ease;
-    }
-    #hit-banner {
-      position: absolute;
-      top: 12px;
-      left: 50%;
-      transform: translateX(-50%) scale(0.9);
-      background: linear-gradient(135deg, #991b1b, #450a0a);
-      border: 1.5px solid #f87171;
-      color: #fef2f2;
-      padding: 6px 16px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 900;
-      letter-spacing: 0.5px;
-      opacity: 0;
-      transition: all 0.2s ease;
-      pointer-events: none;
+      letter-spacing: 0.3px;
       white-space: nowrap;
-      box-shadow: 0 4px 15px rgba(239, 68, 68, 0.5);
     }
-    #quiz-panel {
-      background: linear-gradient(180deg, #0f172a 0%, #070b14 100%);
-      border-top: 2px solid #334155;
-      padding: 12px 14px 16px;
-      min-height: 245px;
+    .pill.gold { border-color: rgba(251, 191, 36, 0.65); color: #fde047; }
+    .pill.cyan { border-color: rgba(56, 189, 248, 0.55); color: #bae6fd; }
+    .stat-strip {
       display: flex;
-      flex-direction: column;
-      justify-content: center;
-      z-index: 5;
-    }
-    #timer-bar-wrap {
-      width: 100%;
-      height: 5px;
-      background: #1e293b;
-      border-radius: 999px;
-      overflow: hidden;
-      margin-bottom: 10px;
-      display: none;
-    }
-    #timer-bar {
-      height: 100%;
-      width: 100%;
-      background: linear-gradient(90deg, #22c55e, #eab308, #ef4444);
-      transition: width 0.1s linear;
-    }
-    #status-msg {
-      text-align: center;
-      font-size: 15px;
+      gap: 6px;
+      align-items: center;
+      font-size: 11px;
       font-weight: 700;
       color: #e2e8f0;
-      padding: 14px 8px;
     }
-    #question-box { display: none; }
+    .timer-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(30, 41, 59, 0.8);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    #timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22c55e, #facc15, #ef4444);
+      transition: width 0.08s linear;
+    }
+    #milestone-tag {
+      margin-top: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(248, 250, 252, 0.88);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Milestone Celebration Toast */
+    #reward-toast {
+      position: fixed;
+      top: 90px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px) scale(0.95);
+      z-index: 20;
+      background: linear-gradient(135deg, rgba(120, 53, 15, 0.92), rgba(30, 27, 75, 0.92));
+      border: 1.5px solid #fbbf24;
+      color: #fef3c7;
+      padding: 10px 18px;
+      border-radius: 14px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.28s ease;
+      max-width: 90%;
+    }
+    #reward-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+    #reward-title { font-size: 12px; font-weight: 900; color: #fde047; letter-spacing: 0.5px; }
+    #reward-desc { font-size: 12px; font-weight: 600; margin-top: 2px; color: #f8fafc; }
+
+    /* Screen Flash for Hits / Bursts */
+    #fx-flash {
+      position: fixed;
+      inset: 0;
+      z-index: 8;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+
+    /* Bottom Frosted Glass Quiz Panel */
+    #bottom-panel {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 15;
+      padding: 12px 12px 16px;
+      background: linear-gradient(180deg, rgba(8, 12, 22, 0.68) 0%, rgba(7, 10, 18, 0.94) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(148, 163, 184, 0.28);
+    }
+    .utility-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    .tool-group { display: flex; gap: 6px; }
+    .tool-btn {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .tool-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .tool-btn.active { border-color: #38bdf8; color: #7dd3fc; }
+    #diff-badge {
+      font-size: 10px;
+      font-weight: 900;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .diff-easy { background: rgba(22, 101, 52, 0.7); color: #86efac; }
+    .diff-medium { background: rgba(161, 98, 7, 0.7); color: #fde047; }
+    .diff-hard { background: rgba(154, 52, 18, 0.75); color: #fdba74; }
+    .diff-expert { background: rgba(127, 29, 29, 0.85); color: #fca5a5; }
+
     #question-text {
       font-size: 14.5px;
       font-weight: 700;
-      line-height: 1.38;
-      margin-bottom: 11px;
-      color: #f8fafc;
+      line-height: 1.35;
+      color: #ffffff;
+      margin-bottom: 10px;
+      min-height: 38px;
     }
     .options-grid {
       display: grid;
@@ -145,936 +183,842 @@
       gap: 8px;
     }
     .opt-btn {
-      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-      border: 1.5px solid #475569;
+      background: rgba(30, 41, 59, 0.82);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
       color: #f1f5f9;
       padding: 11px 10px;
       border-radius: 10px;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
       text-align: left;
       cursor: pointer;
-      box-shadow: 0 3px 0 #090d16;
-      transition: transform 0.08s ease, border-color 0.2s ease;
+      transition: transform 0.08s ease, background 0.18s ease, border-color 0.18s ease;
     }
-    .opt-btn:active { transform: translateY(2px); box-shadow: none; }
-    .opt-btn.correct { background: linear-gradient(180deg, #166534, #14532d); border-color: #4ade80; color: #dcfce7; }
-    .opt-btn.wrong { background: linear-gradient(180deg, #991b1b, #7f1d1d); border-color: #f87171; color: #fee2e2; }
-    .end-actions {
-      display: none;
-      gap: 10px;
+    .opt-btn:active { transform: scale(0.97); }
+    .opt-btn.correct { background: rgba(22, 101, 52, 0.92); border-color: #4ade80; color: #dcfce7; }
+    .opt-btn.wrong { background: rgba(153, 27, 27, 0.92); border-color: #f87171; color: #fee2e2; }
+    .opt-btn.hidden { opacity: 0.15; pointer-events: none; }
+
+    /* Overlay Screens (Start / Upgrade Choice / Summary) */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(5, 8, 15, 0.72);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
       justify-content: center;
-      margin-top: 10px;
+      padding: 18px;
     }
-    .action-btn {
-      border: none;
-      padding: 11px 18px;
+    .card {
+      width: 100%;
+      max-width: 360px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96) 0%, rgba(9, 13, 22, 0.98) 100%);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      border-radius: 18px;
+      padding: 20px 18px;
+      text-align: center;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+    }
+    .card h1 { font-size: 20px; font-weight: 900; color: #fde047; margin-bottom: 6px; }
+    .card p { font-size: 13px; color: #cbd5e1; line-height: 1.45; margin-bottom: 14px; }
+    .card-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 10px;
-      font-size: 13px;
+      padding: 8px 4px;
+    }
+    .stat-box .val { font-size: 15px; font-weight: 900; color: #f8fafc; }
+    .stat-box .lbl { font-size: 10px; color: #94a3b8; text-transform: uppercase; margin-top: 2px; }
+    .primary-btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-size: 14px;
       font-weight: 900;
       cursor: pointer;
-      letter-spacing: 0.3px;
-    }
-    #restart-btn {
       background: linear-gradient(135deg, #f59e0b, #d97706);
       color: #090d16;
+      letter-spacing: 0.4px;
+      margin-top: 6px;
     }
-    #challenge-btn {
-      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-      color: #ffffff;
+    .choice-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
     }
+    .choice-btn {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1.5px solid #38bdf8;
+      border-radius: 12px;
+      padding: 12px 8px;
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .choice-btn small { display: block; font-size: 10px; font-weight: 500; color: #94a3b8; margin-top: 4px; }
   </style>
 </head>
 <body>
 
+  <div id="canvas-container"></div>
+  <div id="fx-flash"></div>
+
   <div id="hud">
-    <div class="fighter-hud">
-      <div class="fighter-name p1-text" id="p1-label">Player 1 (5 HP)</div>
-      <div class="hp-track"><div class="hp-fill" id="p1-hp"></div></div>
+    <div class="hud-row">
+      <div class="pill gold" id="milestone-pill">M1 / 15</div>
+      <div class="stat-strip">
+        <span id="hp-display">❤️❤️❤️</span>
+        <span class="pill cyan" id="alt-pill">2,200 m</span>
+      </div>
+      <div class="pill gold" id="coin-pill">0 🪙</div>
     </div>
-    <div id="center-hud">
-      <div id="round-badge">ROUND 1 / 5</div>
-      <div id="combo-badge"></div>
-    </div>
-    <div class="fighter-hud right">
-      <div class="fighter-name p2-text" id="p2-label">Shadow Titan (5 HP)</div>
-      <div class="hp-track"><div class="hp-fill" id="p2-hp"></div></div>
+    <div class="timer-track"><div id="timer-fill"></div></div>
+    <div id="milestone-tag">
+      <span id="stage-name">Base Camp Trail</span>
+      <span id="timer-sec">15s</span>
     </div>
   </div>
 
-  <div id="arena-wrap">
-    <canvas id="arena"></canvas>
-    <div id="flash-overlay"></div>
-    <div id="hit-banner">CRITICAL PUNCH!</div>
+  <div id="reward-toast">
+    <div id="reward-title">MILESTONE UNLOCKED</div>
+    <div id="reward-desc">Trail Lantern Equipped</div>
   </div>
 
-  <div id="quiz-panel">
-    <div id="timer-bar-wrap"><div id="timer-bar"></div></div>
-    <div id="status-msg">Preparing arena duel...</div>
-    <div id="question-box">
-      <div id="question-text"></div>
-      <div class="options-grid" id="options-grid"></div>
+  <div id="bottom-panel">
+    <div class="utility-bar">
+      <div class="tool-group">
+        <button class="tool-btn" id="btn-5050" onclick="useFiftyFifty()">50:50 (<span id="cnt-5050">1</span>)</button>
+        <button class="tool-btn" id="btn-freeze" onclick="useTimeFreeze()">+4s (<span id="cnt-freeze">1</span>)</button>
+      </div>
+      <div id="diff-badge" class="diff-easy">EASY</div>
     </div>
-    <div class="end-actions" id="end-actions">
-      <button class="action-btn" id="restart-btn" onclick="startBattle()">REMATCH</button>
-      <button class="action-btn" id="challenge-btn" onclick="shareChallenge()">CHALLENGE FRIEND</button>
+    <div id="question-text">Loading expedition...</div>
+    <div class="options-grid" id="options-grid"></div>
+  </div>
+
+  <div id="overlay">
+    <div class="card" id="overlay-card">
+      <h1>HIMALAYAN EXPEDITION</h1>
+      <p>Conquer <strong>15 escalating 3D milestones</strong> through changing mountain weather using 2025–2026 Current Affairs &amp; Schemes. Every milestone unlocks a real upgrade.</p>
+      <div class="card-stats">
+        <div class="stat-box"><div class="val" id="best-alt">0 m</div><div class="lbl">Best Alt</div></div>
+        <div class="stat-box"><div class="val" id="saved-coins">0</div><div class="lbl">Banked</div></div>
+        <div class="stat-box"><div class="val">15s</div><div class="lbl">Per Q</div></div>
+      </div>
+      <button class="primary-btn" onclick="startExpedition()">BEGIN CLIMB</button>
     </div>
   </div>
 
 <script>
+  // Telegram Mini App initialization
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   if (tg) {
     tg.ready();
     tg.expand();
   }
-
-  const userFirstName = tg && tg.initDataUnsafe && tg.initDataUnsafe.user
+  const playerName = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user)
     ? tg.initDataUnsafe.user.first_name
-    : "Player 1";
+    : "Explorer";
 
-  // Flood-fill black background remover so p1.png and p2.png become clean transparent sticker cutouts
-  function createCleanMonsterCutout(src, removeWatermarkCorner) {
-    const sticker = { bodyCanvas: null, punchArmCanvas: null, ready: false };
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      const w = img.naturalWidth;
-      const h = img.naturalHeight;
-      const c = document.createElement("canvas");
-      c.width = w;
-      c.height = h;
-      const cctx = c.getContext("2d");
-      cctx.drawImage(img, 0, 0);
-
-      const imgData = cctx.getImageData(0, 0, w, h);
-      const d = imgData.data;
-
-      // Remove bottom-right small AI sparkle watermark if present
-      if (removeWatermarkCorner) {
-        for (let wy = Math.floor(h * 0.90); wy < h; wy++) {
-          for (let wx = Math.floor(w * 0.88); wx < w; wx++) {
-            const idx = (wy * w + wx) * 4;
-            d[idx] = 0; d[idx + 1] = 0; d[idx + 2] = 0;
-          }
-        }
-      }
-
-      // BFS flood-fill from image edges to strip outer black background without touching inner monster shadows
-      const visited = new Uint8Array(w * h);
-      const queue = new Int32Array(w * h);
-      let head = 0, tail = 0;
-
-      const isBlackBg = (idx) => {
-        const r = d[idx], g = d[idx + 1], b = d[idx + 2];
-        return r < 24 && g < 24 && b < 28;
-      };
-
-      const pushPixel = (x, y) => {
-        const pos = y * w + x;
-        if (visited[pos]) return;
-        const idx = pos * 4;
-        if (isBlackBg(idx)) {
-          visited[pos] = 1;
-          queue[tail++] = pos;
-        }
-      };
-
-      for (let x = 0; x < w; x++) { pushPixel(x, 0); pushPixel(x, h - 1); }
-      for (let y = 0; y < h; y++) { pushPixel(0, y); pushPixel(w - 1, y); }
-
-      while (head < tail) {
-        const pos = queue[head++];
-        const x = pos % w;
-        const y = (pos - x) / w;
-        d[pos * 4 + 3] = 0;
-
-        if (x > 0) pushPixel(x - 1, y);
-        if (x < w - 1) pushPixel(x + 1, y);
-        if (y > 0) pushPixel(x, y - 1);
-        if (y < h - 1) pushPixel(x, y + 1);
-      }
-
-      // Anti-alias edge feathering for smooth cutout edges
-      for (let y = 1; y < h - 1; y++) {
-        for (let x = 1; x < w - 1; x++) {
-          const pos = y * w + x;
-          if (!visited[pos]) {
-            const idx = pos * 4;
-            const lum = (d[idx] + d[idx + 1] + d[idx + 2]) / 3;
-            if (lum < 35 && (visited[pos - 1] || visited[pos + 1] || visited[pos - w] || visited[pos + w])) {
-              d[idx + 3] = Math.floor((lum / 35) * 200);
-            }
-          }
-        }
-      }
-
-      cctx.putImageData(imgData, 0, 0);
-
-      // Trim empty transparent margins so feet sit directly on groundY
-      let minX = w, minY = h, maxX = 0, maxY = 0;
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          if (d[(y * w + x) * 4 + 3] > 20) {
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
-          }
-        }
-      }
-
-      const cropW = Math.max(1, maxX - minX + 1);
-      const cropH = Math.max(1, maxY - minY + 1);
-      const trimmed = document.createElement("canvas");
-      trimmed.width = cropW;
-      trimmed.height = cropH;
-      trimmed.getContext("2d").drawImage(c, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
-
-      sticker.bodyCanvas = trimmed;
-      sticker.ready = true;
-    };
-    img.src = src + "?v=" + Date.now();
-    return sticker;
+  function haptic(type) {
+    if (tg && tg.HapticFeedback) {
+      if (type === "success") tg.HapticFeedback.notificationOccurred("success");
+      else if (type === "error") tg.HapticFeedback.notificationOccurred("error");
+      else tg.HapticFeedback.impactOccurred("medium");
+    }
   }
 
-  const p1Cutout = createCleanMonsterCutout("./p1.png", true);
-  const p2Cutout = createCleanMonsterCutout("./p2.png", true);
-
-  const QUIZ_BANK = [
-    { q: "Which mountain pass connects Kullu Valley with Lahaul and Spiti?", opts: ["Rohtang Pass", "Shipki La", "Nathu La", "Zoji La"], ans: 0 },
-    { q: "What is the state animal of Himachal Pradesh?", opts: ["Musk Deer", "Snow Leopard", "Himalayan Tahr", "Red Panda"], ans: 1 },
-    { q: "Which river is known as 'Arjikiya' in the Rigveda?", opts: ["Sutlej", "Ravi", "Beas", "Chenab"], ans: 2 },
-    { q: "In which district is the famous Renuka Lake located?", opts: ["Mandi", "Sirmaur", "Chamba", "Kinnaur"], ans: 1 },
-    { q: "Who was the first Chief Minister of Himachal Pradesh?", opts: ["Virbhadra Singh", "Shanta Kumar", "Dr. Y.S. Parmar", "Prem Kumar Dhumal"], ans: 2 },
-    { q: "Which town in Himachal Pradesh is called 'Mini Switzerland'?", opts: ["Manali", "Khajjiar", "Dalhousie", "Kasauli"], ans: 1 },
-    { q: "Great Himalayan National Park is situated in which district?", opts: ["Kullu", "Shimla", "Kangra", "Solan"], ans: 0 },
-    { q: "Which lake in Himachal Pradesh is famous for floating islands?", opts: ["Prashar Lake", "Rewalsar Lake", "Dal Lake", "Nako Lake"], ans: 1 },
-    { q: "At what altitude is Kaza, the headquarters of Spiti, located?", opts: ["2,450 m", "3,800 m", "4,550 m", "1,900 m"], ans: 1 }
-  ];
-
-  // Persistent wound coordinates on monster body (kept until round/match ends)
-  const BODY_PARTS = [
-    { id: "jaw",      label: "JAW",      ox: 16,  oy: -128 },
-    { id: "chest",    label: "CHEST",    ox: 6,   oy: -95  },
-    { id: "shoulder", label: "SHOULDER", ox: -22, oy: -112 },
-    { id: "abs",      label: "STOMACH",  ox: 8,   oy: -68  },
-    { id: "temple",   label: "HEAD",     ox: 2,   oy: -144 }
-  ];
-
-  const MAX_HP = 5;
-  const QUESTION_TIME_MS = 10000;
-  let timerInterval = null;
-  let questionStartTime = 0;
-
-  let state = {
-    p1Name: userFirstName,
-    p2Name: "Shadow Titan",
-    p1Hp: MAX_HP,
-    p2Hp: MAX_HP,
-    round: 1,
-    streak: 0,
-    p1Wounds: [],
-    p2Wounds: [],
-    availableP1Parts: [...BODY_PARTS],
-    availableP2Parts: [...BODY_PARTS],
-    questions: [],
-    currentQ: null,
-    punchAction: null,
-    shockwaves: [],
-    particles: [],
-    embers: [],
-    floatingTexts: [],
-    p1Recoil: 0,
-    p2Recoil: 0,
-    p1Dash: 0,
-    p2Dash: 0,
-    p1PunchSwing: 0,
-    p2PunchSwing: 0,
-    p1DazedUntil: 0,
-    p2DazedUntil: 0,
-    shakeTime: 0,
-    gameOver: false,
-    winner: null
-  };
-
+  // Procedural Web Audio sound effects
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  function playSound(type) {
+  function playTone(kind) {
     try {
       if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.connect(gain);
       gain.connect(audioCtx.destination);
-      const now = audioCtx.currentTime;
-
-      if (type === "whoosh") {
+      if (kind === "correct") {
         osc.type = "triangle";
-        osc.frequency.setValueAtTime(220, now);
-        osc.frequency.exponentialRampToValueAtTime(90, now + 0.18);
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(780, now + 0.16);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+        osc.start(now); osc.stop(now + 0.22);
+      } else if (kind === "wrong") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(170, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.28);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+        osc.start(now); osc.stop(now + 0.3);
+      } else if (kind === "milestone") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(523, now);
+        osc.frequency.setValueAtTime(659, now + 0.08);
+        osc.frequency.setValueAtTime(784, now + 0.16);
         gain.gain.setValueAtTime(0.2, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
-        osc.start(now);
-        osc.stop(now + 0.2);
-      } else if (type === "punch") {
-        osc.type = "square";
-        osc.frequency.setValueAtTime(160, now);
-        osc.frequency.exponentialRampToValueAtTime(34, now + 0.34);
-        gain.gain.setValueAtTime(0.36, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.36);
-        osc.start(now);
-        osc.stop(now + 0.36);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.42);
+        osc.start(now); osc.stop(now + 0.42);
       }
     } catch (e) {}
   }
 
-  function triggerHaptic(style) {
-    if (tg && tg.HapticFeedback) {
-      tg.HapticFeedback.impactOccurred(style);
+  // 15 Milestones with short 2025-2026 Current Affairs & Schemes questions
+  const MILESTONES = [
+    {
+      num: 1, name: "Base Camp Trail", alt: 2200, zone: 0, diff: "easy",
+      rewardTitle: "+50 COINS", rewardDesc: "Starter Compass activated",
+      coins: 50,
+      q: "Which HP scheme gives Rs 1,500/month to eligible women?",
+      opts: ["Pyari Behna Nidhi", "Sahara Yojana", "Ujjwala Yojana", "Mukhyamantri Awas"], ans: 0
+    },
+    {
+      num: 2, name: "Pine Suspension Bridge", alt: 2600, zone: 0, diff: "easy",
+      rewardTitle: "TRAIL LANTERN", rewardDesc: "Lantern glow upgraded on backpack",
+      coins: 60, upgrade: "lantern",
+      q: "Vridh Sukh-Dekhbhal Yojana (Dec 2026) supports which group?",
+      opts: ["School children", "Elderly care", "Farmers", "Tourists"], ans: 1
+    },
+    {
+      num: 3, name: "Orchard Valley", alt: 3000, zone: 0, diff: "easy",
+      rewardTitle: "50:50 HINT +1", rewardDesc: "Extra hint charge added",
+      coins: 70, bonus5050: 1,
+      q: "Which HP scheme provides free AYUSH tests and medicines?",
+      opts: ["Himcare", "Acharya Charak", "Ayushman Bharat", "Swasthya Sathi"], ans: 1
+    },
+    {
+      num: 4, name: "River Checkpoint", alt: 3400, zone: 0, diff: "easy",
+      rewardTitle: "CHECKPOINT REACHED", rewardDesc: "Zone 1 cleared! Choose an upgrade",
+      coins: 80, checkpoint: true,
+      q: "Khelo Himachal - Chitta Mukt Abhiyan targets which issue?",
+      opts: ["Air pollution", "Drug abuse", "Traffic jams", "Forest fires"], ans: 1
+    },
+    {
+      num: 5, name: "Foggy Hairpin", alt: 3800, zone: 1, diff: "medium",
+      rewardTitle: "WIND CLOAK", rewardDesc: "Speed boost cloak equipped",
+      coins: 100, upgrade: "cloak",
+      q: "The PEHEL scheme (2026) in HP is designed for whom?",
+      opts: ["IT startups", "Pastoralists", "Hotel owners", "Apple exporters"], ans: 1
+    },
+    {
+      num: 6, name: "Slate Ridge", alt: 4200, zone: 1, diff: "medium",
+      rewardTitle: "SAFETY SHIELD", rewardDesc: "Blocks 1 wrong answer hit",
+      coins: 110, shield: 1,
+      q: "HP Apna Parivar Sukhi Parivar offers how much free power?",
+      opts: ["125 units/mo", "200 units/mo", "300 units/mo", "400 units/mo"], ans: 2
+    },
+    {
+      num: 7, name: "Windy Pass", alt: 4600, zone: 1, diff: "medium",
+      rewardTitle: "RANK: PATHFINDER", rewardDesc: "+150 Coins milestone bonus",
+      coins: 150,
+      q: "Rajiv Gandhi Swarozgar Start-up gives what e-taxi subsidy?",
+      opts: ["25% subsidy", "40% subsidy", "50% subsidy", "75% subsidy"], ans: 2
+    },
+    {
+      num: 8, name: "Sunset Outpost", alt: 5000, zone: 1, diff: "medium",
+      rewardTitle: "TIME FREEZE +1", rewardDesc: "Zone 2 cleared! Choose an upgrade",
+      coins: 160, bonusFreeze: 1, checkpoint: true,
+      q: "Sahara Yojana provides how much monthly aid for serious illness?",
+      opts: ["Rs 1,500", "Rs 2,000", "Rs 3,000", "Rs 5,000"], ans: 2
+    },
+    {
+      num: 9, name: "Stone Archway", alt: 5400, zone: 2, diff: "hard",
+      rewardTitle: "2x COIN MULTIPLIER", rewardDesc: "Rewards doubled for upper ridge",
+      coins: 180, mult: 2,
+      q: "Mission 32 Percent aims for 32% forest cover by which year?",
+      opts: ["2028", "2030", "2035", "2040"], ans: 1
+    },
+    {
+      num: 10, name: "Thunder Cliff", alt: 5800, zone: 2, diff: "hard",
+      rewardTitle: "SHIELD + HINT", rewardDesc: "Storm gear equipped",
+      coins: 200, shield: 1, bonus5050: 1,
+      q: "MAITRI portal (Dec 2026) handles which type of disputes?",
+      opts: ["Land records", "Child custody", "GST refunds", "Water sharing"], ans: 1
+    },
+    {
+      num: 11, name: "Snowline Gate", alt: 6150, zone: 2, diff: "hard",
+      rewardTitle: "FROST BOOTS", rewardDesc: "Glowing snow-grip aura unlocked",
+      coins: 220, upgrade: "boots",
+      q: "Sagarmala 2.0 (Dec 2026) received what approved outlay?",
+      opts: ["Rs 4,200 cr", "Rs 6,500 cr", "Rs 8,872.85 cr", "Rs 12,100 cr"], ans: 2
+    },
+    {
+      num: 12, name: "Blizzard Tunnel", alt: 6500, zone: 2, diff: "hard",
+      rewardTitle: "RANK: STORM RIDER", rewardDesc: "Zone 3 cleared! Choose final boost",
+      coins: 300, checkpoint: true,
+      q: "BHAVYA Rasayan Scheme plans how many chemical parks?",
+      opts: ["Two", "Three", "Five", "Seven"], ans: 1
+    },
+    {
+      num: 13, name: "Aurora Ledge", alt: 6850, zone: 3, diff: "expert",
+      rewardTitle: "OVERDRIVE AURA", rewardDesc: "Aurora energy surging forward",
+      coins: 350, bonusFreeze: 1,
+      q: "2026-27 HP MSP for natural-farming raw turmeric is?",
+      opts: ["Rs 90/kg", "Rs 120/kg", "Rs 150/kg", "Rs 180/kg"], ans: 2
+    },
+    {
+      num: 14, name: "Final Ice Stair", alt: 7150, zone: 3, diff: "expert",
+      rewardTitle: "PHOENIX CHARM", rewardDesc: "Auto-revives once on final push",
+      coins: 400, shield: 1,
+      q: "HP cow-milk procurement rate for 2026-27 was revised to?",
+      opts: ["Rs 45/litre", "Rs 51/litre", "Rs 61/litre", "Rs 68/litre"], ans: 2
+    },
+    {
+      num: 15, name: "Summit Temple", alt: 7500, zone: 3, diff: "expert",
+      rewardTitle: "SUMMIT CROWN", rewardDesc: "Jackpot chest unlocked!",
+      coins: 600,
+      q: "VISTAR Scheme 2026-31 transforms which national sector?",
+      opts: ["Railways", "Statistical systems", "Ports", "Primary schools"], ans: 1
     }
+  ];
+
+  // Climate zone visual palettes
+  const ZONES = [
+    { name: "Pine Gorge",    sky: 0x6f96b8, fog: 0x89a9c4, fogD: 0.017, light: 0xfff3d6, lightI: 1.35, amb: 0x6c88a3, ambI: 0.75, ground: 0x3b4d3e, snowColor: 0xe2e8f0 },
+    { name: "Slate Ridge",   sky: 0xb8683a, fog: 0xc2774b, fogD: 0.019, light: 0xffb36b, lightI: 1.5,  amb: 0x734936, ambI: 0.7,  ground: 0x4b4642, snowColor: 0xfed7aa },
+    { name: "Glacier Gate",  sky: 0x101c33, fog: 0x152542, fogD: 0.022, light: 0x8fb8ff, lightI: 1.0,  amb: 0x26395c, ambI: 0.65, ground: 0x2c3b4f, snowColor: 0xe0f2fe },
+    { name: "Aurora Summit", sky: 0x0b1f2e, fog: 0x133344, fogD: 0.016, light: 0xffdfa0, lightI: 1.45, amb: 0x1e5c58, ambI: 0.85, ground: 0x465c69, snowColor: 0x99f6e4 }
+  ];
+
+  // Load saved progress
+  const STORAGE_KEY = "hp_expedition_save_v1";
+  let saveData = { bestAlt: 0, coins: 0 };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) saveData = JSON.parse(raw);
+  } catch (e) {}
+  document.getElementById("best-alt").textContent = `${saveData.bestAlt.toLocaleString()} m`;
+  document.getElementById("saved-coins").textContent = saveData.coins.toLocaleString();
+
+  // Game state
+  const QUESTION_TIME_MS = 15000;
+  let state = {
+    active: false,
+    paused: false,
+    idx: 0,
+    hp: 3,
+    shields: 0,
+    coins: 0,
+    mult: 1,
+    hints5050: 1,
+    freezes: 1,
+    timeLeftMs: QUESTION_TIME_MS,
+    lastTick: 0,
+    speed: 0.0,
+    boostTimer: 0,
+    shakeTimer: 0,
+    travelDist: 0,
+    lanternLevel: 1,
+    hasCloak: false,
+    hasBoots: false
+  };
+
+  // Three.js scene setup
+  const container = document.getElementById("canvas-container");
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(ZONES[0].sky);
+  scene.fog = new THREE.FogExp2(ZONES[0].fog, ZONES[0].fogD);
+
+  const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 180);
+  camera.position.set(0, 3.3, 7.6);
+  camera.lookAt(0, 1.8, -10);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  container.appendChild(renderer.domElement);
+
+  const ambientLight = new THREE.AmbientLight(ZONES[0].amb, ZONES[0].ambI);
+  scene.add(ambientLight);
+
+  const dirLight = new THREE.DirectionalLight(ZONES[0].light, ZONES[0].lightI);
+  dirLight.position.set(14, 24, 12);
+  scene.add(dirLight);
+
+  // Subtle aurora ribbons (visible in Zone 3)
+  const auroraGroup = new THREE.Group();
+  const auroraMat = new THREE.MeshBasicMaterial({
+    color: 0x2dd4bf, transparent: true, opacity: 0.0, side: THREE.DoubleSide
+  });
+  for (let i = 0; i < 3; i++) {
+    const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(45, 7, 12, 1), auroraMat);
+    ribbon.position.set((i - 1) * 14, 18 + i * 2.5, -55 - i * 8);
+    ribbon.rotation.z = (i - 1) * 0.14;
+    auroraGroup.add(ribbon);
   }
+  scene.add(auroraGroup);
 
-  const canvas = document.getElementById("arena");
-  const ctx = canvas.getContext("2d");
+  // Endless mountain trail plane
+  const trailMat = new THREE.MeshStandardMaterial({ color: ZONES[0].ground, roughness: 0.92, metalness: 0.05 });
+  const trail = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 160, 8, 24), trailMat);
+  trail.rotation.x = -Math.PI / 2;
+  trail.position.set(0, 0, -60);
+  scene.add(trail);
 
-  function resizeCanvas() {
-    const rect = canvas.parentElement.getBoundingClientRect();
-    canvas.width = rect.width * window.devicePixelRatio;
-    canvas.height = rect.height * window.devicePixelRatio;
-    ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
-  }
-  window.addEventListener("resize", resizeCanvas);
-  resizeCanvas();
+  // Left & Right jagged cliff ridges scrolling past
+  const ridgeObjects = [];
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x2e3338, roughness: 0.95 });
+  const pineMat = new THREE.MeshStandardMaterial({ color: 0x1c3a2c, roughness: 0.9 });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.9 });
 
-  for (let i = 0; i < 30; i++) {
-    state.embers.push({
-      x: Math.random() * 400,
-      y: Math.random() * 400,
-      vy: 0.4 + Math.random() * 0.9,
-      r: 1 + Math.random() * 2.2,
-      alpha: 0.3 + Math.random() * 0.7
+  for (let i = 0; i < 28; i++) {
+    const zPos = -i * 5.2;
+    [-1, 1].forEach((side) => {
+      const h = 4 + Math.random() * 11;
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(3.5 + Math.random() * 3, h, 5), rockMat);
+      peak.position.set(side * (6.2 + Math.random() * 5.5), h / 2 - 1.2, zPos);
+      peak.rotation.y = Math.random() * Math.PI;
+      scene.add(peak);
+      ridgeObjects.push(peak);
+
+      if (Math.random() > 0.35) {
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 1.1, 6), trunkMat);
+        trunk.position.y = 0.55;
+        const foliage1 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.2, 6), pineMat);
+        foliage1.position.y = 1.9;
+        const foliage2 = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.8, 6), pineMat);
+        foliage2.position.y = 2.9;
+        tree.add(trunk, foliage1, foliage2);
+        tree.position.set(side * (3.9 + Math.random() * 1.6), 0, zPos + (Math.random() - 0.5) * 2);
+        scene.add(tree);
+        ridgeObjects.push(tree);
+      }
     });
+  }
+
+  // Glowing Milestone Arch Gate ahead on the trail
+  const gateGroup = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
+  const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 4.8, 0.85), stoneMat);
+  pillarL.position.set(-2.9, 2.4, 0);
+  const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.75, 4.8, 0.85), stoneMat);
+  pillarR.position.set(2.9, 2.4, 0);
+  const archTop = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.85, 1.0), stoneMat);
+  archTop.position.set(0, 4.9, 0);
+  const runeMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 });
+  const runeBar = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.16, 1.08), runeMat);
+  runeBar.position.set(0, 4.85, 0);
+  const gateGlow = new THREE.PointLight(0xfbbf24, 2.2, 16);
+  gateGlow.position.set(0, 3.2, 0);
+  gateGroup.add(pillarL, pillarR, archTop, runeBar, gateGlow);
+  gateGroup.position.set(0, 0, -28);
+  scene.add(gateGroup);
+
+  // Grounded 3D Mountaineer (facing away toward the summit)
+  const player = new THREE.Group();
+  const jacketMat = new THREE.MeshStandardMaterial({ color: 0x263340, roughness: 0.78 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.85 });
+  const packMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.85 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
+  const cloakMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7, side: THREE.DoubleSide });
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.02, 0.46), jacketMat);
+  torso.position.y = 1.48;
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 14), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 }));
+  head.position.y = 2.22;
+
+  const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.74, 0.34), packMat);
+  backpack.position.set(0, 1.52, 0.36);
+
+  const lanternMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 10, 10),
+    new THREE.MeshBasicMaterial({ color: 0xfde047 })
+  );
+  lanternMesh.position.set(0.26, 1.25, 0.52);
+
+  const lanternLight = new THREE.PointLight(0xffb74d, 1.5, 11);
+  lanternLight.position.set(0.26, 1.35, 0.7);
+
+  const cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.15), cloakMat);
+  cloak.position.set(0, 1.38, 0.56);
+  cloak.rotation.x = 0.28;
+  cloak.visible = false;
+
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.92, 0.3), pantsMat);
+  legL.position.set(-0.22, 0.48, 0);
+  const legR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.92, 0.3), pantsMat);
+  legR.position.set(0.22, 0.48, 0);
+
+  const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.42), bootMat);
+  bootL.position.set(0, -0.44, -0.06);
+  legL.add(bootL);
+  const bootR = bootL.clone();
+  legR.add(bootR);
+
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.78, 0.24), jacketMat);
+  armL.position.set(-0.55, 1.48, 0);
+  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.78, 0.24), jacketMat);
+  armR.position.set(0.55, 1.48, 0);
+
+  player.add(torso, head, backpack, lanternMesh, lanternLight, cloak, legL, legR, armL, armR);
+  player.position.set(0, 0, 1.4);
+  player.rotation.x = 0.08;
+  scene.add(player);
+
+  // Atmospheric particles (snow/mist/embers)
+  const particleCount = 160;
+  const pGeo = new THREE.BufferGeometry();
+  const pPos = new Float32Array(particleCount * 3);
+  for (let i = 0; i < particleCount; i++) {
+    pPos[i * 3] = (Math.random() - 0.5) * 26;
+    pPos[i * 3 + 1] = Math.random() * 12;
+    pPos[i * 3 + 2] = (Math.random() - 0.5) * 55 - 12;
+  }
+  pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+  const pMat = new THREE.PointsMaterial({ color: ZONES[0].snowColor, size: 0.14, transparent: true, opacity: 0.72 });
+  const particles = new THREE.Points(pGeo, pMat);
+  scene.add(particles);
+
+  function applyZoneVisuals(zoneIndex) {
+    const z = ZONES[zoneIndex];
+    scene.background.setHex(z.sky);
+    scene.fog.color.setHex(z.fog);
+    scene.fog.density = z.fogD;
+    dirLight.color.setHex(z.light);
+    dirLight.intensity = z.lightI;
+    ambientLight.color.setHex(z.amb);
+    ambientLight.intensity = z.ambI;
+    trailMat.color.setHex(z.ground);
+    pMat.color.setHex(z.snowColor);
+    auroraMat.opacity = zoneIndex === 3 ? 0.28 : 0.0;
+  }
+
+  function showToast(title, desc) {
+    const el = document.getElementById("reward-toast");
+    document.getElementById("reward-title").textContent = title;
+    document.getElementById("reward-desc").textContent = desc;
+    el.classList.add("show");
+    setTimeout(() => el.classList.remove("show"), 2200);
+  }
+
+  function flashFx(color) {
+    const el = document.getElementById("fx-flash");
+    el.style.background = color;
+    el.style.opacity = "1";
+    setTimeout(() => { el.style.opacity = "0"; }, 180);
   }
 
   function updateHUD() {
-    document.getElementById("p1-label").textContent = `${state.p1Name} (${state.p1Hp} HP)`;
-    document.getElementById("p2-label").textContent = `${state.p2Name} (${state.p2Hp} HP)`;
-    document.getElementById("p1-hp").style.width = `${(state.p1Hp / MAX_HP) * 100}%`;
-    document.getElementById("p2-hp").style.width = `${(state.p2Hp / MAX_HP) * 100}%`;
-    document.getElementById("round-badge").textContent = state.gameOver
-      ? `WINNER: ${state.winner}`
-      : `ROUND ${state.round} / ${MAX_HP}`;
-    document.getElementById("combo-badge").textContent = state.streak >= 2
-      ? `🔥 ${state.streak}x STREAK`
-      : "";
+    const m = MILESTONES[Math.min(state.idx, MILESTONES.length - 1)];
+    document.getElementById("milestone-pill").textContent = `M${m.num} / 15`;
+    document.getElementById("alt-pill").textContent = `${m.alt.toLocaleString()} m`;
+    document.getElementById("coin-pill").textContent = `${state.coins} 🪙`;
+    document.getElementById("stage-name").textContent = m.name;
+
+    const hearts = "❤️".repeat(Math.max(0, state.hp)) + (state.shields > 0 ? ` 🛡️${state.shields}` : "");
+    document.getElementById("hp-display").textContent = hearts || "0 HP";
+
+    document.getElementById("cnt-5050").textContent = state.hints5050;
+    document.getElementById("btn-5050").disabled = state.hints5050 <= 0 || state.paused;
+    document.getElementById("cnt-freeze").textContent = state.freezes;
+    document.getElementById("btn-freeze").disabled = state.freezes <= 0 || state.paused;
+
+    const db = document.getElementById("diff-badge");
+    db.textContent = m.diff.toUpperCase();
+    db.className = `diff-${m.diff}`;
   }
 
-  function flashScreen() {
-    const el = document.getElementById("flash-overlay");
-    el.style.opacity = "1";
-    setTimeout(() => { el.style.opacity = "0"; }, 160);
-  }
+  function renderQuestion() {
+    const m = MILESTONES[state.idx];
+    applyZoneVisuals(m.zone);
+    state.timeLeftMs = QUESTION_TIME_MS;
+    state.lastTick = performance.now();
+    state.paused = false;
 
-  function showHitBanner(text) {
-    const el = document.getElementById("hit-banner");
-    el.textContent = text;
-    el.style.opacity = "1";
-    el.style.transform = "translateX(-50%) scale(1.04)";
-    setTimeout(() => {
-      el.style.opacity = "0";
-      el.style.transform = "translateX(-50%) scale(0.9)";
-    }, 1600);
-  }
-
-  function addFloatingText(x, y, text, color) {
-    state.floatingTexts.push({ x, y, text, color, life: 1.0 });
-  }
-
-  function spawnBlood(x, y, count = 38) {
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 2.5 + Math.random() * 7;
-      state.particles.push({
-        x, y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 2.5,
-        r: 2.2 + Math.random() * 3.8,
-        life: 1.0
-      });
-    }
-  }
-
-  function spawnShockwave(x, y, color) {
-    state.shockwaves.push({ x, y, r: 8, maxR: 65, color, life: 1.0 });
-  }
-
-  function drawStar(cx, cy, spikes, outerR, innerR, color) {
-    let rot = (Math.PI / 2) * 3;
-    let step = Math.PI / spikes;
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - outerR);
-    for (let i = 0; i < spikes; i++) {
-      ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
-      rot += step;
-      ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
-      rot += step;
-    }
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawColosseum(w, h, groundY, time) {
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
-    skyGrad.addColorStop(0, "#090617");
-    skyGrad.addColorStop(0.55, "#1e1136");
-    skyGrad.addColorStop(1, "#2d142c");
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, w, groundY);
-
-    ctx.fillStyle = "rgba(15, 10, 30, 0.75)";
-    const archCount = 5;
-    const archW = w / archCount;
-    for (let i = 0; i < archCount; i++) {
-      const ax = i * archW;
-      ctx.fillRect(ax + 6, groundY - 150, archW - 12, 150);
-      ctx.fillStyle = "#120924";
-      ctx.beginPath();
-      ctx.arc(ax + archW / 2, groundY - 95, archW * 0.28, Math.PI, 0);
-      ctx.lineTo(ax + archW * 0.78, groundY - 25);
-      ctx.lineTo(ax + archW * 0.22, groundY - 25);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "rgba(15, 10, 30, 0.75)";
-    }
-
-    [w * 0.1, w * 0.9].forEach((bx, idx) => {
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(bx - 9, groundY - 56, 18, 56);
-      const flicker = Math.sin(time * 0.015 + idx * 3) * 5;
-      const glow = ctx.createRadialGradient(bx, groundY - 70, 2, bx, groundY - 70, 40);
-      glow.addColorStop(0, "rgba(251, 146, 60, 0.55)");
-      glow.addColorStop(1, "rgba(251, 146, 60, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(bx, groundY - 70, 40, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#f97316";
-      ctx.beginPath();
-      ctx.moveTo(bx - 11, groundY - 56);
-      ctx.quadraticCurveTo(bx - 5, groundY - 86 + flicker, bx, groundY - 94 - flicker);
-      ctx.quadraticCurveTo(bx + 5, groundY - 86 - flicker, bx + 11, groundY - 56);
-      ctx.fill();
-    });
-
-    state.embers.forEach(e => {
-      e.y -= e.vy;
-      e.x += Math.sin(time * 0.003 + e.y * 0.05) * 0.4;
-      if (e.y < 0) {
-        e.y = groundY;
-        e.x = Math.random() * w;
-      }
-      ctx.fillStyle = `rgba(251, 146, 60, ${e.alpha})`;
-      ctx.beginPath();
-      ctx.arc(e.x % w, e.y, e.r, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    const floorGrad = ctx.createLinearGradient(0, groundY, 0, h);
-    floorGrad.addColorStop(0, "#1e293b");
-    floorGrad.addColorStop(1, "#090d16");
-    ctx.fillStyle = floorGrad;
-    ctx.fillRect(0, groundY, w, h - groundY);
-
-    ctx.strokeStyle = "#475569";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, groundY);
-    ctx.lineTo(w, groundY);
-    ctx.stroke();
-  }
-
-  function drawMonsterSticker(cutout, x, groundY, isLeft, wounds, isLoser, isWinner, recoil, dash, punchSwing, isDazed, time) {
-    ctx.save();
-    const offsetX = isLeft ? (dash - recoil) : (recoil - dash);
-    const drawX = x + offsetX;
-
-    // Ground contact shadow directly under feet
-    ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
-    ctx.beginPath();
-    ctx.ellipse(drawX, groundY, 56, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Persistent blood pool on floor when wounded or knocked out
-    if (isLoser || wounds.length >= 1) {
-      const poolRadius = isLoser ? 86 : Math.min(56, 20 + wounds.length * 9);
-      ctx.fillStyle = "rgba(153, 27, 27, 0.9)";
-      ctx.beginPath();
-      ctx.ellipse(drawX, groundY, poolRadius, isLoser ? 11 : 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Subtle energy aura behind monster
-    if (!isLoser) {
-      const aura = ctx.createRadialGradient(drawX, groundY - 90, 12, drawX, groundY - 90, 96);
-      aura.addColorStop(0, isLeft ? "rgba(239, 68, 68, 0.30)" : "rgba(59, 130, 246, 0.30)");
-      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(drawX, groundY - 90, 96, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    const phase = isLeft ? 0 : 1.6;
-    const breatheScaleY = isLoser ? 1 : 1 + Math.sin(time * 0.0055 + phase) * 0.022;
-    const breatheScaleX = isLoser ? 1 : 1 - Math.sin(time * 0.0055 + phase) * 0.012;
-    const bodyLean = isLoser
-      ? (isLeft ? -1.42 : 1.42)
-      : (isLeft ? (punchSwing * 0.16 - recoil * 0.008) : (-punchSwing * 0.16 + recoil * 0.008));
-
-    const targetHeight = 185;
-    let drawW = 148;
-    let drawH = targetHeight;
-    if (cutout && cutout.ready && cutout.bodyCanvas) {
-      const ratio = cutout.bodyCanvas.width / cutout.bodyCanvas.height;
-      drawW = targetHeight * ratio;
-    }
-
-    // Anchor pivot at feet (groundY) so feet stay firmly on the floor
-    ctx.translate(drawX, isLoser ? groundY - 34 : groundY + 2);
-    ctx.rotate(bodyLean);
-    ctx.scale(breatheScaleX, breatheScaleY);
-
-    if (cutout && cutout.ready && cutout.bodyCanvas) {
-      ctx.save();
-      // Crisp white die-cut sticker outline around the real monster artwork
-      ctx.shadowColor = "rgba(255, 255, 255, 0.9)";
-      ctx.shadowBlur = 4;
-      ctx.drawImage(cutout.bodyCanvas, -drawW / 2, -drawH, drawW, drawH);
-      ctx.restore();
-    }
-
-    // Articulated forward-swinging punch arm & spiked gauntlet overlay during attack
-    if (punchSwing > 0.05 && !isLoser) {
-      ctx.save();
-      const dir = isLeft ? 1 : -1;
-      ctx.translate(dir * 16, -112);
-      ctx.rotate(dir * (-0.35 + punchSwing * 0.45));
-
-      // Muscular forearm thrusting forward
-      const armGrad = ctx.createLinearGradient(0, -10, dir * 68, 10);
-      if (isLeft) {
-        armGrad.addColorStop(0, "#b91c1c");
-        armGrad.addColorStop(1, "#ef4444");
-      } else {
-        armGrad.addColorStop(0, "#1d4ed8");
-        armGrad.addColorStop(1, "#3b82f6");
-      }
-      ctx.fillStyle = armGrad;
-      ctx.beginPath();
-      ctx.roundRect(dir > 0 ? 0 : -62, -11, 62, 22, 10);
-      ctx.fill();
-
-      // Heavy armored fist + knuckle spikes
-      ctx.fillStyle = isLeft ? "#451a03" : "#1e293b";
-      ctx.strokeStyle = isLeft ? "#fbbf24" : "#93c5fd";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(dir > 0 ? 52 : -78, -14, 26, 28, 8);
-      ctx.fill();
-      ctx.stroke();
-
-      // Speed slash lines around punching fist
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(dir * 25, -20); ctx.lineTo(dir * 75, -20);
-      ctx.moveTo(dir * 35, 20);  ctx.lineTo(dir * 82, 20);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Spinning stars over head when punched/dazed
-    if (isDazed && !isLoser) {
-      const orbitY = -drawH - 6;
-      for (let s = 0; s < 3; s++) {
-        const angle = time * 0.012 + (s * Math.PI * 2) / 3;
-        const sx = Math.cos(angle) * 28;
-        const sy = orbitY + Math.sin(angle) * 7;
-        drawStar(sx, sy, 5, 7, 3.2, "#fde047");
-      }
-    }
-
-    // Winner Crown above head
-    if (isWinner) {
-      ctx.fillStyle = "#facc15";
-      ctx.beginPath();
-      ctx.moveTo(-16, -drawH - 2);
-      ctx.lineTo(-9, -drawH - 20);
-      ctx.lineTo(0, -drawH - 8);
-      ctx.lineTo(9, -drawH - 20);
-      ctx.lineTo(16, -drawH - 2);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Persistent wounds, bruises & dripping blood that remain until the round/match ends
-    wounds.forEach((w, idx) => {
-      const wx = isLeft ? w.ox : -w.ox;
-      const wy = w.oy;
-
-      ctx.fillStyle = "rgba(127, 29, 29, 0.72)";
-      ctx.beginPath();
-      ctx.ellipse(wx, wy, 11, 8, 0.3, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = "#450a0a";
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(wx - 7, wy - 6);
-      ctx.lineTo(wx + 7, wy + 6);
-      ctx.moveTo(wx + 6, wy - 6);
-      ctx.lineTo(wx - 6, wy + 6);
-      ctx.stroke();
-
-      const drip = ((time * 0.025 + idx * 11) % 18);
-      ctx.fillStyle = "#ef4444";
-      ctx.beginPath();
-      ctx.arc(wx, wy + 6 + drip, 2.8, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    ctx.restore();
-  }
-
-  function performPunchAttack(fromLeft, isCrit, isFeint, onImpact) {
-    const w = canvas.width / window.devicePixelRatio;
-    const h = canvas.height / window.devicePixelRatio;
-    const groundY = h - 26;
-    const maxDash = isFeint ? w * 0.22 : w * 0.36;
-
-    playSound("whoosh");
-
-    state.punchAction = {
-      fromLeft,
-      isCrit,
-      isFeint,
-      maxDash,
-      progress: 0,
-      impactTriggered: false,
-      impactX: fromLeft ? w * 0.72 : w * 0.28,
-      impactY: groundY - 105,
-      onImpact
-    };
-  }
-
-  function stopTimer() {
-    if (timerInterval) {
-      clearInterval(timerInterval);
-      timerInterval = null;
-    }
-    document.getElementById("timer-bar-wrap").style.display = "none";
-  }
-
-  function startTimer() {
-    stopTimer();
-    const wrap = document.getElementById("timer-bar-wrap");
-    const bar = document.getElementById("timer-bar");
-    wrap.style.display = "block";
-    bar.style.width = "100%";
-    questionStartTime = Date.now();
-
-    timerInterval = setInterval(() => {
-      const elapsed = Date.now() - questionStartTime;
-      const remaining = Math.max(0, QUESTION_TIME_MS - elapsed);
-      bar.style.width = `${(remaining / QUESTION_TIME_MS) * 100}%`;
-
-      if (remaining <= 0) {
-        stopTimer();
-        handleAnswer(-1, null, false);
-      }
-    }, 80);
-  }
-
-  function startRound() {
-    if (state.gameOver) return;
-    updateHUD();
-    document.getElementById("question-box").style.display = "none";
-    document.getElementById("status-msg").style.display = "block";
-    document.getElementById("status-msg").textContent = `👊 ${state.p2Name} charges in! Answer fast to counter-punch!`;
-
-    performPunchAttack(false, false, true, () => {
-      presentQuestion();
-    });
-  }
-
-  function presentQuestion() {
-    const qObj = state.questions[state.round - 1];
-    state.currentQ = qObj;
-
-    document.getElementById("status-msg").style.display = "none";
-    document.getElementById("question-box").style.display = "block";
-    document.getElementById("question-text").textContent = `Q${state.round}. ${qObj.q}`;
-
+    document.getElementById("question-text").textContent = `M${m.num}. ${m.q}`;
     const grid = document.getElementById("options-grid");
     grid.innerHTML = "";
-    qObj.opts.forEach((optText, idx) => {
+
+    m.opts.forEach((opt, i) => {
       const btn = document.createElement("button");
       btn.className = "opt-btn";
-      btn.textContent = optText;
-      btn.onclick = () => {
-        const fastAnswer = (Date.now() - questionStartTime) <= 4500;
-        stopTimer();
-        handleAnswer(idx, btn, fastAnswer);
-      };
+      btn.textContent = opt;
+      btn.onclick = () => handleAnswer(i, btn);
       grid.appendChild(btn);
     });
 
-    startTimer();
+    updateHUD();
   }
 
-  function handleAnswer(selectedIdx, clickedBtn, isFast) {
-    const buttons = document.querySelectorAll(".opt-btn");
-    buttons.forEach(b => (b.disabled = true));
+  function useFiftyFifty() {
+    if (state.hints5050 <= 0 || state.paused) return;
+    state.hints5050 -= 1;
+    const ans = MILESTONES[state.idx].ans;
+    const btns = Array.from(document.querySelectorAll(".opt-btn"));
+    const wrongBtns = btns.filter((_, i) => i !== ans);
+    wrongBtns.sort(() => Math.random() - 0.5).slice(0, 2).forEach(b => b.classList.add("hidden"));
+    haptic("tap");
+    updateHUD();
+  }
 
-    const isCorrect = selectedIdx === state.currentQ.ans;
-    if (isCorrect) {
+  function useTimeFreeze() {
+    if (state.freezes <= 0 || state.paused) return;
+    state.freezes -= 1;
+    state.timeLeftMs = Math.min(QUESTION_TIME_MS + 4000, state.timeLeftMs + 4000);
+    flashFx("radial-gradient(circle, rgba(56,189,248,0.28), transparent)");
+    showToast("TIME FREEZE", "+4 seconds added to oxygen timer");
+    haptic("tap");
+    updateHUD();
+  }
+
+  function handleAnswer(selectedIdx, clickedBtn) {
+    if (state.paused) return;
+    state.paused = true;
+    const m = MILESTONES[state.idx];
+    const btns = document.querySelectorAll(".opt-btn");
+    btns.forEach(b => { b.disabled = true; });
+
+    if (selectedIdx === m.ans) {
       if (clickedBtn) clickedBtn.classList.add("correct");
-      state.streak += 1;
-      const isCrit = isFast || state.streak >= 2;
-      const damage = isCrit ? 2 : 1;
+      playTone("milestone");
+      haptic("success");
+      flashFx("radial-gradient(circle, rgba(251,191,36,0.35), transparent)");
+      state.boostTimer = 1.15;
 
-      const pool = state.availableP2Parts.length ? state.availableP2Parts : BODY_PARTS;
-      const randIdx = Math.floor(Math.random() * pool.length);
-      const hitPart = pool.splice(randIdx, 1)[0];
+      // Apply milestone rewards
+      const gained = m.coins * state.mult;
+      state.coins += gained;
+      if (m.shield) state.shields += m.shield;
+      if (m.bonus5050) state.hints5050 += m.bonus5050;
+      if (m.bonusFreeze) state.freezes += m.bonusFreeze;
+      if (m.mult) state.mult = m.mult;
+      if (m.upgrade === "lantern") {
+        state.lanternLevel = 2;
+        lanternLight.intensity = 3.2;
+        lanternLight.distance = 22;
+      }
+      if (m.upgrade === "cloak") {
+        state.hasCloak = true;
+        cloak.visible = true;
+      }
+      if (m.upgrade === "boots") {
+        state.hasBoots = true;
+        bootMat.emissive = new THREE.Color(0x38bdf8);
+        bootMat.emissiveIntensity = 0.85;
+      }
 
-      performPunchAttack(true, isCrit, false, (impactX, impactY) => {
-        playSound("punch");
-        triggerHaptic("heavy");
-        flashScreen();
-        state.p2Hp = Math.max(0, state.p2Hp - damage);
-        state.p2Wounds.push(hitPart);
-        state.p2Recoil = 24;
-        state.p2DazedUntil = performance.now() + 2400;
-        state.shakeTime = 18;
-        spawnShockwave(impactX, impactY, isCrit ? "#fde047" : "#f87171");
-        spawnBlood(impactX, impactY, isCrit ? 48 : 34);
-        addFloatingText(
-          impactX,
-          impactY - 30,
-          isCrit ? `-${damage} HP MEGA PUNCH!` : `-${damage} HP`,
-          "#facc15"
-        );
-        showHitBanner(isCrit ? `💥 CRITICAL PUNCH TO ${hitPart.label}!` : `👊 HEAVY PUNCH TO ${hitPart.label}!`);
-        advanceBattle();
-      });
+      showToast(m.rewardTitle, `${m.rewardDesc} (+${gained} coins)`);
+      updateHUD();
+
+      // Advance gate visually and move to next milestone
+      setTimeout(() => {
+        if (m.num >= MILESTONES.length) {
+          finishRun(true);
+        } else if (m.checkpoint) {
+          showCheckpointChoice();
+        } else {
+          state.idx += 1;
+          gateGroup.position.z = -30;
+          renderQuestion();
+        }
+      }, 1050);
     } else {
       if (clickedBtn) clickedBtn.classList.add("wrong");
-      if (buttons[state.currentQ.ans]) buttons[state.currentQ.ans].classList.add("correct");
-      state.streak = 0;
+      if (btns[m.ans]) btns[m.ans].classList.add("correct");
+      playTone("wrong");
+      haptic("error");
+      state.shakeTimer = 0.45;
+      flashFx("radial-gradient(circle, rgba(239,68,68,0.42), transparent)");
 
-      const pool = state.availableP1Parts.length ? state.availableP1Parts : BODY_PARTS;
-      const randIdx = Math.floor(Math.random() * pool.length);
-      const hitPart = pool.splice(randIdx, 1)[0];
-
-      performPunchAttack(false, false, false, (impactX, impactY) => {
-        playSound("punch");
-        triggerHaptic("medium");
-        flashScreen();
-        state.p1Hp = Math.max(0, state.p1Hp - 1);
-        state.p1Wounds.push(hitPart);
-        state.p1Recoil = 24;
-        state.p1DazedUntil = performance.now() + 2400;
-        state.shakeTime = 16;
-        spawnShockwave(impactX, impactY, "#60a5fa");
-        spawnBlood(impactX, impactY, 34);
-        addFloatingText(impactX, impactY - 30, "-1 HP", "#f87171");
-        showHitBanner(selectedIdx === -1 ? "TIME UP! ENEMY PUNCHED YOU!" : `👊 ENEMY HIT YOUR ${hitPart.label}!`);
-        advanceBattle();
-      });
-    }
-  }
-
-  function advanceBattle() {
-    updateHUD();
-    if (state.p1Hp <= 0 || state.p2Hp <= 0 || state.round >= MAX_HP) {
-      state.gameOver = true;
-      state.winner = state.p2Hp <= 0 || state.p1Hp > state.p2Hp ? state.p1Name : state.p2Name;
-      updateHUD();
-      document.getElementById("question-box").style.display = "none";
-      document.getElementById("status-msg").style.display = "block";
-      document.getElementById("status-msg").textContent = `🏆 KNOCKOUT! ${state.winner} dominates the arena!`;
-      document.getElementById("end-actions").style.display = "flex";
-      return;
-    }
-
-    state.round += 1;
-    setTimeout(() => {
-      startRound();
-    }, 1350);
-  }
-
-  function shareChallenge() {
-    const shareText = encodeURIComponent(
-      `👊 I just fought in the 1v1 Monster Quiz Battle Arena (${state.p1Hp} HP left)! Can you beat my score?`
-    );
-    const appUrl = encodeURIComponent("https://t.me/Test_HPGKQuizArenaBot/arena");
-    const tgShare = `https://t.me/share/url?url=${appUrl}&text=${shareText}`;
-    if (tg && tg.openTelegramLink) {
-      tg.openTelegramLink(tgShare);
-    } else {
-      window.open(tgShare, "_blank");
-    }
-  }
-
-  function renderLoop(time) {
-    const w = canvas.width / window.devicePixelRatio;
-    const h = canvas.height / window.devicePixelRatio;
-    ctx.clearRect(0, 0, w, h);
-
-    ctx.save();
-    if (state.shakeTime > 0) {
-      const dx = (Math.random() - 0.5) * 12;
-      const dy = (Math.random() - 0.5) * 12;
-      ctx.translate(dx, dy);
-      state.shakeTime -= 1;
-    }
-
-    if (state.p1Recoil > 0) state.p1Recoil *= 0.82;
-    if (state.p2Recoil > 0) state.p2Recoil *= 0.82;
-
-    if (state.punchAction) {
-      const pa = state.punchAction;
-      pa.progress += 0.055;
-      const t = Math.min(1, pa.progress);
-      const curve = t < 0.5 ? (t * 2) : (1 - (t - 0.5) * 2);
-      const currentDash = pa.maxDash * curve;
-      const swing = t < 0.65 ? Math.sin((t / 0.65) * Math.PI) : 0;
-
-      if (pa.fromLeft) {
-        state.p1Dash = currentDash;
-        state.p1PunchSwing = swing;
+      if (state.shields > 0) {
+        state.shields -= 1;
+        showToast("SHIELD BLOCKED", "Saved from rockslide damage!");
       } else {
-        state.p2Dash = currentDash;
-        state.p2PunchSwing = swing;
+        state.hp -= 1;
+        showToast("HAZARD HIT", selectedIdx === -1 ? "Oxygen timer expired!" : "Wrong turn on ridge!");
       }
 
-      if (t >= 0.5 && !pa.impactTriggered) {
-        pa.impactTriggered = true;
-        if (pa.onImpact) pa.onImpact(pa.impactX, pa.impactY);
-      }
+      updateHUD();
 
-      if (t >= 1) {
-        state.p1Dash = 0;
-        state.p2Dash = 0;
-        state.p1PunchSwing = 0;
-        state.p2PunchSwing = 0;
-        state.punchAction = null;
+      setTimeout(() => {
+        if (state.hp <= 0) {
+          finishRun(false);
+        } else {
+          state.idx += 1;
+          if (state.idx >= MILESTONES.length) {
+            finishRun(true);
+          } else {
+            gateGroup.position.z = -30;
+            renderQuestion();
+          }
+        }
+      }, 1150);
+    }
+  }
+
+  function showCheckpointChoice() {
+    const ov = document.getElementById("overlay");
+    const card = document.getElementById("overlay-card");
+    ov.style.display = "flex";
+    card.innerHTML = `
+      <h1>CHECKPOINT REACHED</h1>
+      <p>Pick one tactical upgrade before climbing into the next harder zone:</p>
+      <div class="choice-grid">
+        <button class="choice-btn" onclick="pickUpgrade('shield')">🛡️ +1 SHIELD<small>Blocks 1 wrong hit</small></button>
+        <button class="choice-btn" onclick="pickUpgrade('tools')">🎯 HINT + FREEZE<small>+1 50:50 &amp; +4s</small></button>
+      </div>
+    `;
+  }
+
+  function pickUpgrade(type) {
+    if (type === "shield") state.shields += 1;
+    else { state.hints5050 += 1; state.freezes += 1; }
+    document.getElementById("overlay").style.display = "none";
+    state.idx += 1;
+    gateGroup.position.z = -30;
+    renderQuestion();
+  }
+
+  function finishRun(won) {
+    state.active = false;
+    state.paused = true;
+    const finalAlt = MILESTONES[Math.min(state.idx, MILESTONES.length - 1)].alt;
+    saveData.bestAlt = Math.max(saveData.bestAlt, finalAlt);
+    saveData.coins += state.coins;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (e) {}
+
+    const ov = document.getElementById("overlay");
+    const card = document.getElementById("overlay-card");
+    ov.style.display = "flex";
+    card.innerHTML = `
+      <h1>${won ? "SUMMIT CONQUERED!" : "EXPEDITION ENDED"}</h1>
+      <p>${won ? `${playerName}, you reached the Summit Temple and claimed the Crown.` : `You pushed through to Milestone ${MILESTONES[Math.min(state.idx, 14)].num}. Climb again to beat your record.`}</p>
+      <div class="card-stats">
+        <div class="stat-box"><div class="val">${finalAlt.toLocaleString()} m</div><div class="lbl">Reached</div></div>
+        <div class="stat-box"><div class="val">+${state.coins}</div><div class="lbl">Coins</div></div>
+        <div class="stat-box"><div class="val">${saveData.bestAlt.toLocaleString()} m</div><div class="lbl">Best</div></div>
+      </div>
+      <button class="primary-btn" onclick="startExpedition()">CLIMB AGAIN</button>
+    `;
+  }
+
+  function startExpedition() {
+    document.getElementById("overlay").style.display = "none";
+    state.active = true;
+    state.paused = false;
+    state.idx = 0;
+    state.hp = 3;
+    state.shields = 0;
+    state.coins = 0;
+    state.mult = 1;
+    state.hints5050 = 1;
+    state.freezes = 1;
+    state.lanternLevel = 1;
+    state.hasCloak = false;
+    state.hasBoots = false;
+    cloak.visible = false;
+    lanternLight.intensity = 1.5;
+    bootMat.emissive = new THREE.Color(0x000000);
+    gateGroup.position.z = -30;
+    renderQuestion();
+  }
+
+  // Main animation loop (continuous 3D movement so the world never feels frozen)
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const elapsed = clock.elapsedTime;
+
+    // Update 15-second oxygen timer while active
+    if (state.active && !state.paused) {
+      state.timeLeftMs -= dt * 1000;
+      const pct = Math.max(0, (state.timeLeftMs / QUESTION_TIME_MS) * 100);
+      document.getElementById("timer-fill").style.width = `${Math.min(100, pct)}%`;
+      document.getElementById("timer-sec").textContent = `${Math.ceil(Math.max(0, state.timeLeftMs) / 1000)}s`;
+
+      // Subtle camera tension zoom when under 5 seconds
+      const targetFov = state.timeLeftMs < 5000 ? 52 : 58;
+      camera.fov += (targetFov - camera.fov) * 0.06;
+      camera.updateProjectionMatrix();
+
+      if (state.timeLeftMs <= 0) {
+        handleAnswer(-1, null);
       }
     }
 
-    const groundY = h - 26;
-    drawColosseum(w, h, groundY, time);
+    // Determine forward travel speed (boost on right answer, steady cruise while deciding)
+    let targetSpeed = 4.2;
+    if (state.boostTimer > 0) {
+      state.boostTimer -= dt;
+      targetSpeed = 14.5;
+    } else if (!state.active) {
+      targetSpeed = 2.6;
+    }
+    state.speed += (targetSpeed - state.speed) * 0.08;
 
-    const p1Loser = state.gameOver && state.winner !== state.p1Name;
-    const p2Loser = state.gameOver && state.winner !== state.p2Name;
-    const p1Winner = state.gameOver && state.winner === state.p1Name;
-    const p2Winner = state.gameOver && state.winner === state.p2Name;
-    const p1Dazed = time < state.p1DazedUntil;
-    const p2Dazed = time < state.p2DazedUntil;
-
-    drawMonsterSticker(p1Cutout, w * 0.25, groundY, true, state.p1Wounds, p1Loser, p1Winner, state.p1Recoil, state.p1Dash, state.p1PunchSwing, p1Dazed, time);
-    drawMonsterSticker(p2Cutout, w * 0.75, groundY, false, state.p2Wounds, p2Loser, p2Winner, state.p2Recoil, state.p2Dash, state.p2PunchSwing, p2Dazed, time);
-
-    state.shockwaves.forEach(sw => {
-      sw.r += 3.5;
-      sw.life -= 0.06;
-      if (sw.life > 0) {
-        ctx.save();
-        ctx.strokeStyle = sw.color;
-        ctx.globalAlpha = sw.life;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+    // Scroll cliff ridges & trees
+    ridgeObjects.forEach((obj) => {
+      obj.position.z += state.speed * dt;
+      if (obj.position.z > 10) {
+        obj.position.z -= 145;
       }
     });
-    state.shockwaves = state.shockwaves.filter(sw => sw.life > 0);
 
-    state.particles.forEach(pt => {
-      pt.x += pt.vx;
-      pt.y += pt.vy;
-      pt.vy += 0.3;
-      pt.life -= 0.03;
-      if (pt.life > 0) {
-        ctx.fillStyle = `rgba(220, 38, 38, ${pt.life})`;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    // Slowly bring milestone gate closer
+    if (gateGroup.position.z < -8) {
+      gateGroup.position.z += (state.boostTimer > 0 ? state.speed * 1.4 : state.speed * 0.12) * dt;
+    }
+
+    // Animate grounded mountaineer stride & cloak wind ripple
+    const stride = elapsed * (state.speed * 1.35);
+    legL.rotation.x = Math.sin(stride) * 0.42;
+    legR.rotation.x = -Math.sin(stride) * 0.42;
+    armL.rotation.x = -Math.sin(stride) * 0.36;
+    armR.rotation.x = Math.sin(stride) * 0.36;
+    player.position.y = Math.abs(Math.sin(stride)) * 0.07;
+    if (state.hasCloak) {
+      cloak.rotation.x = 0.28 + Math.sin(elapsed * 8) * 0.08 + (state.boostTimer > 0 ? 0.3 : 0);
+    }
+
+    // Scroll snow/mist particles
+    const pos = pGeo.attributes.position.array;
+    for (let i = 0; i < particleCount; i++) {
+      pos[i * 3 + 1] -= (1.2 + state.speed * 0.12) * dt;
+      pos[i * 3 + 2] += (state.speed * 0.9) * dt;
+      if (pos[i * 3 + 1] < 0) pos[i * 3 + 1] = 11;
+      if (pos[i * 3 + 2] > 10) pos[i * 3 + 2] = -45;
+    }
+    pGeo.attributes.position.needsUpdate = true;
+
+    // Gentle aurora sway
+    auroraGroup.children.forEach((r, i) => {
+      r.position.x = (i - 1) * 14 + Math.sin(elapsed * 0.4 + i) * 3;
     });
-    state.particles = state.particles.filter(pt => pt.life > 0);
 
-    state.floatingTexts.forEach(ft => {
-      ft.y -= 1.1;
-      ft.life -= 0.022;
-      if (ft.life > 0) {
-        ctx.font = "900 15px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillStyle = ft.color;
-        ctx.globalAlpha = ft.life;
-        ctx.fillText(ft.text, ft.x, ft.y);
-        ctx.globalAlpha = 1;
-      }
-    });
-    state.floatingTexts = state.floatingTexts.filter(ft => ft.life > 0);
+    // Camera follow & impact shake
+    let shakeX = 0, shakeY = 0;
+    if (state.shakeTimer > 0) {
+      state.shakeTimer -= dt;
+      shakeX = (Math.random() - 0.5) * 0.36;
+      shakeY = (Math.random() - 0.5) * 0.28;
+    }
+    camera.position.set(shakeX, 3.25 + shakeY, state.boostTimer > 0 ? 6.9 : 7.6);
+    camera.lookAt(0, 1.8, -10);
 
-    ctx.restore();
-    requestAnimationFrame(renderLoop);
+    renderer.render(scene, camera);
   }
+  animate();
 
-  function startBattle() {
-    stopTimer();
-    const shuffled = [...QUIZ_BANK].sort(() => Math.random() - 0.5).slice(0, MAX_HP);
-    state = {
-      p1Name: userFirstName,
-      p2Name: "Shadow Titan",
-      p1Hp: MAX_HP,
-      p2Hp: MAX_HP,
-      round: 1,
-      streak: 0,
-      p1Wounds: [],
-      p2Wounds: [],
-      availableP1Parts: [...BODY_PARTS],
-      availableP2Parts: [...BODY_PARTS],
-      questions: shuffled,
-      currentQ: null,
-      punchAction: null,
-      shockwaves: [],
-      particles: [],
-      embers: state.embers,
-      floatingTexts: [],
-      p1Recoil: 0,
-      p2Recoil: 0,
-      p1Dash: 0,
-      p2Dash: 0,
-      p1PunchSwing: 0,
-      p2PunchSwing: 0,
-      p1DazedUntil: 0,
-      p2DazedUntil: 0,
-      shakeTime: 0,
-      gameOver: false,
-      winner: null
-    };
-    document.getElementById("end-actions").style.display = "none";
-    startRound();
-  }
-
-  requestAnimationFrame(renderLoop);
-  startBattle();
+  window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
 </script>
 </body>
 </html>
