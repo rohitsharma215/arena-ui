@@ -3,1096 +3,605 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Himalayan Expedition - 15 Milestone 3D Quiz</title>
+  <title>HP GK Quiz Arena — 1v1 Battle</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-      }
-    }
-  </script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #070b12;
-      color: #f8fafc;
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-elevated: #283548;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --correct: #22c55e;
+      --correct-bg: rgba(34, 197, 94, 0.16);
+      --wrong: #ef4444;
+      --wrong-bg: rgba(239, 68, 68, 0.16);
+      --gold: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    #canvas-container {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 1;
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 14px;
     }
 
-    /* Top Minimal HUD */
-    #hud {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      z-index: 10;
-      padding: 10px 12px 8px;
-      background: linear-gradient(180deg, rgba(6, 10, 18, 0.85) 0%, rgba(6, 10, 18, 0) 100%);
-      pointer-events: none;
+    .app {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
-    .hud-row {
+
+    /* Header / Versus Bar */
+    .scoreboard {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .player {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .player.right {
+      text-align: right;
+    }
+
+    .player-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-score {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.1;
+    }
+
+    .vs-badge {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 6px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.5px;
+    }
+
+    /* Round & Timer Bar */
+    .meta-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 0 2px;
     }
-    .pill {
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      backdrop-filter: blur(8px);
+
+    .round-pill {
+      color: var(--accent);
+      background: var(--accent-glow);
       padding: 4px 10px;
       border-radius: 999px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.3px;
-      white-space: nowrap;
-    }
-    .pill.gold { border-color: rgba(251, 191, 36, 0.65); color: #fde047; }
-    .pill.cyan { border-color: rgba(56, 189, 248, 0.55); color: #bae6fd; }
-    .stat-strip {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
-      color: #e2e8f0;
     }
+
     .timer-track {
       width: 100%;
-      height: 5px;
-      background: rgba(30, 41, 59, 0.8);
+      height: 7px;
+      background: var(--surface);
       border-radius: 999px;
       overflow: hidden;
-      border: 1px solid rgba(148, 163, 184, 0.25);
+      border: 1px solid var(--border);
     }
-    #timer-fill {
+
+    .timer-fill {
       height: 100%;
       width: 100%;
-      background: linear-gradient(90deg, #22c55e, #facc15, #ef4444);
-      transition: width 0.08s linear;
-    }
-    #milestone-tag {
-      margin-top: 5px;
-      font-size: 11px;
-      font-weight: 700;
-      color: rgba(248, 250, 252, 0.88);
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
-      display: flex;
-      justify-content: space-between;
+      background: linear-gradient(90deg, #38bdf8, #22c55e);
+      border-radius: 999px;
+      transition: width 0.2s linear, background 0.3s ease;
     }
 
-    /* Milestone Celebration Toast */
-    #reward-toast {
-      position: fixed;
-      top: 90px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-16px) scale(0.95);
-      z-index: 20;
-      background: linear-gradient(135deg, rgba(120, 53, 15, 0.92), rgba(30, 27, 75, 0.92));
-      border: 1.5px solid #fbbf24;
-      color: #fef3c7;
-      padding: 10px 18px;
-      border-radius: 14px;
-      text-align: center;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-      opacity: 0;
-      pointer-events: none;
-      transition: all 0.28s ease;
-      max-width: 90%;
-    }
-    #reward-toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0) scale(1);
-    }
-    #reward-title { font-size: 12px; font-weight: 900; color: #fde047; letter-spacing: 0.5px; }
-    #reward-desc { font-size: 12px; font-weight: 600; margin-top: 2px; color: #f8fafc; }
-
-    /* Screen Flash for Hits / Bursts */
-    #fx-flash {
-      position: fixed;
-      inset: 0;
-      z-index: 8;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.16s ease;
+    .timer-fill.danger {
+      background: linear-gradient(90deg, #f97316, #ef4444);
     }
 
-    /* Bottom Frosted Glass Quiz Panel */
-    #bottom-panel {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      z-index: 15;
-      padding: 12px 12px 16px;
-      background: linear-gradient(180deg, rgba(8, 12, 22, 0.68) 0%, rgba(7, 10, 18, 0.94) 100%);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-top: 1px solid rgba(148, 163, 184, 0.28);
-    }
-    .utility-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      gap: 8px;
-    }
-    .tool-group { display: flex; gap: 6px; }
-    .tool-btn {
-      background: rgba(30, 41, 59, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.4);
-      color: #f8fafc;
-      font-size: 11px;
-      font-weight: 800;
-      padding: 5px 10px;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-    .tool-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-    .tool-btn.active { border-color: #38bdf8; color: #7dd3fc; }
-    #diff-badge {
-      font-size: 10px;
-      font-weight: 900;
-      padding: 3px 8px;
-      border-radius: 6px;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-    }
-    .diff-easy { background: rgba(22, 101, 52, 0.7); color: #86efac; }
-    .diff-medium { background: rgba(161, 98, 7, 0.7); color: #fde047; }
-    .diff-hard { background: rgba(154, 52, 18, 0.75); color: #fdba74; }
-    .diff-expert { background: rgba(127, 29, 29, 0.85); color: #fca5a5; }
-
-    #question-text {
-      font-size: 14.5px;
-      font-weight: 700;
-      line-height: 1.35;
-      color: #ffffff;
-      margin-bottom: 10px;
-      min-height: 38px;
-    }
-    .options-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .opt-btn {
-      background: rgba(30, 41, 59, 0.82);
-      border: 1.5px solid rgba(148, 163, 184, 0.35);
-      color: #f1f5f9;
-      padding: 11px 10px;
-      border-radius: 10px;
-      font-size: 12.5px;
-      font-weight: 700;
-      text-align: left;
-      cursor: pointer;
-      transition: transform 0.08s ease, background 0.18s ease, border-color 0.18s ease;
-    }
-    .opt-btn:active { transform: scale(0.97); }
-    .opt-btn.correct { background: rgba(22, 101, 52, 0.92); border-color: #4ade80; color: #dcfce7; }
-    .opt-btn.wrong { background: rgba(153, 27, 27, 0.92); border-color: #f87171; color: #fee2e2; }
-    .opt-btn.hidden { opacity: 0.15; pointer-events: none; }
-
-    /* Overlay Screens (Start / Upgrade Choice / Summary) */
-    #overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 30;
-      background: rgba(5, 8, 15, 0.72);
-      backdrop-filter: blur(8px);
+    /* Question Card */
+    .question-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 18px;
+      min-height: 135px;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 18px;
-    }
-    .card {
-      width: 100%;
-      max-width: 360px;
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96) 0%, rgba(9, 13, 22, 0.98) 100%);
-      border: 1px solid rgba(251, 191, 36, 0.45);
-      border-radius: 18px;
-      padding: 20px 18px;
       text-align: center;
-      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.45;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
     }
-    .card h1 { font-size: 20px; font-weight: 900; color: #fde047; margin-bottom: 6px; }
-    .card p { font-size: 13px; color: #cbd5e1; line-height: 1.45; margin-bottom: 14px; }
-    .card-stats {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 6px;
-      margin-bottom: 14px;
-    }
-    .stat-box {
-      background: rgba(30, 41, 59, 0.7);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 10px;
-      padding: 8px 4px;
-    }
-    .stat-box .val { font-size: 15px; font-weight: 900; color: #f8fafc; }
-    .stat-box .lbl { font-size: 10px; color: #94a3b8; text-transform: uppercase; margin-top: 2px; }
-    .primary-btn {
-      width: 100%;
-      border: none;
-      border-radius: 12px;
-      padding: 13px 16px;
-      font-size: 14px;
-      font-weight: 900;
-      cursor: pointer;
-      background: linear-gradient(135deg, #f59e0b, #d97706);
-      color: #090d16;
-      letter-spacing: 0.4px;
-      margin-top: 6px;
-    }
-    .choice-grid {
+
+    /* 2x2 Options Grid (Sudoku-style clean tactile cells) */
+    .options-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-      margin-top: 8px;
     }
-    .choice-btn {
-      background: rgba(30, 41, 59, 0.9);
-      border: 1.5px solid #38bdf8;
+
+    .option-btn {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 12px;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      min-height: 82px;
+      transition: transform 0.1s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .option-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .option-btn .key {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent);
+      background: var(--surface-elevated);
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .option-btn.selected {
+      border-color: var(--accent);
+      background: var(--accent-glow);
+    }
+
+    .option-btn.correct {
+      border-color: var(--correct);
+      background: var(--correct-bg);
+    }
+
+    .option-btn.correct .key {
+      background: var(--correct);
+      color: #052e16;
+    }
+
+    .option-btn.wrong {
+      border-color: var(--wrong);
+      background: var(--wrong-bg);
+    }
+
+    .option-btn.wrong .key {
+      background: var(--wrong);
+      color: #450a0a;
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+      opacity: 0.92;
+    }
+
+    /* Status / Explanation Strip */
+    .status-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 12px 8px;
-      color: #f8fafc;
-      font-size: 12px;
+      padding: 12px 14px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Result Screen */
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .result-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--gold);
+    }
+
+    .result-scores {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .primary-btn {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 15px;
       font-weight: 800;
       cursor: pointer;
     }
-    .choice-btn small { display: block; font-size: 10px; font-weight: 500; color: #94a3b8; margin-top: 4px; }
+
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .hidden {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
-
-  <div id="canvas-container"></div>
-  <div id="fx-flash"></div>
-
-  <div id="hud">
-    <div class="hud-row">
-      <div class="pill gold" id="milestone-pill">M1 / 15</div>
-      <div class="stat-strip">
-        <span id="hp-display">❤️❤️❤️</span>
-        <span class="pill cyan" id="alt-pill">2,200 m</span>
+  <div class="app">
+    <!-- Top 1v1 Scoreboard -->
+    <div class="scoreboard">
+      <div class="player">
+        <span class="player-name" id="p1Name">You</span>
+        <span class="player-score" id="p1Score">0</span>
       </div>
-      <div class="pill gold" id="coin-pill">0 🪙</div>
-    </div>
-    <div class="timer-track"><div id="timer-fill"></div></div>
-    <div id="milestone-tag">
-      <span id="stage-name">Base Camp Trail</span>
-      <span id="timer-sec">15s</span>
-    </div>
-  </div>
-
-  <div id="reward-toast">
-    <div id="reward-title">MILESTONE UNLOCKED</div>
-    <div id="reward-desc">Trail Lantern Equipped</div>
-  </div>
-
-  <div id="bottom-panel">
-    <div class="utility-bar">
-      <div class="tool-group">
-        <button class="tool-btn" id="btn-5050" onclick="useFiftyFifty()">50:50 (<span id="cnt-5050">1</span>)</button>
-        <button class="tool-btn" id="btn-freeze" onclick="useTimeFreeze()">+4s (<span id="cnt-freeze">1</span>)</button>
+      <div class="vs-badge" id="vsBadge">VS</div>
+      <div class="player right">
+        <span class="player-name" id="p2Name">Opponent</span>
+        <span class="player-score" id="p2Score">0</span>
       </div>
-      <div id="diff-badge" class="diff-easy">EASY</div>
     </div>
-    <div id="question-text">Loading expedition...</div>
-    <div class="options-grid" id="options-grid"></div>
-  </div>
 
-  <div id="overlay">
-    <div class="card" id="overlay-card">
-      <h1>HIMALAYAN EXPEDITION</h1>
-      <p>Conquer <strong>15 escalating 3D milestones</strong> through changing mountain weather using 2025–2026 Current Affairs &amp; Schemes. Every milestone unlocks a real upgrade.</p>
-      <div class="card-stats">
-        <div class="stat-box"><div class="val" id="best-alt">0 m</div><div class="lbl">Best Alt</div></div>
-        <div class="stat-box"><div class="val" id="saved-coins">0</div><div class="lbl">Banked</div></div>
-        <div class="stat-box"><div class="val">15s</div><div class="lbl">Per Q</div></div>
+    <!-- Game View -->
+    <div id="gameView" style="display: flex; flex-direction: column; gap: 14px;">
+      <div class="meta-row">
+        <span class="round-pill" id="roundLabel">Round 1 / 5</span>
+        <span id="timerText">12s</span>
       </div>
-      <button class="primary-btn" onclick="startExpedition()">BEGIN CLIMB</button>
+
+      <div class="timer-track">
+        <div class="timer-fill" id="timerFill"></div>
+      </div>
+
+      <div class="question-card" id="questionText">Loading question...</div>
+
+      <div class="options-grid" id="optionsGrid"></div>
+
+      <div class="status-bar" id="statusBar">Tap an option to lock in your answer.</div>
+    </div>
+
+    <!-- Result View -->
+    <div id="resultView" class="result-card hidden">
+      <div style="font-size: 46px;">🏆</div>
+      <div class="result-title" id="resultTitle">Battle Complete</div>
+      <div class="result-scores" id="resultScores">0 – 0</div>
+      <p style="font-size: 13px; color: var(--muted);" id="resultSubtitle">
+        Final scores have been recorded.
+      </p>
+      <button class="primary-btn" id="closeBtn">Back to Group</button>
     </div>
   </div>
 
-<script type="module">
-  import * as THREE from "three";
-  import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+  <script>
+    // ================= Configuration =================
+    const params = new URLSearchParams(window.location.search);
+    // Supports ?api=<worker_url> so the same main-branch UI works with both test-lab and main-lab Workers
+    const WORKER_API_BASE = (
+      params.get("api") || "https://main-hpgk-bot-webhook.rohitsharma2158-rs.workers.dev"
+    ).replace(/\/+$/, "");
+    const ROUND_SECONDS = 12;
 
-  // Telegram Mini App initialization
-  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-  if (tg) {
-    tg.ready();
-    tg.expand();
-  }
-  const playerName = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user)
-    ? tg.initDataUnsafe.user.first_name
-    : "Explorer";
-
-  function haptic(type) {
-    if (tg && tg.HapticFeedback) {
-      if (type === "success") tg.HapticFeedback.notificationOccurred("success");
-      else if (type === "error") tg.HapticFeedback.notificationOccurred("error");
-      else tg.HapticFeedback.impactOccurred("medium");
+    // Initialize Telegram WebApp if opened inside Telegram
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
     }
-  }
 
-  // Procedural Web Audio sound effects
-  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  function playTone(kind) {
-    try {
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      if (kind === "correct") {
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(420, now);
-        osc.frequency.exponentialRampToValueAtTime(780, now + 0.16);
-        gain.gain.setValueAtTime(0.16, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
-        osc.start(now); osc.stop(now + 0.22);
-      } else if (kind === "wrong") {
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(170, now);
-        osc.frequency.exponentialRampToValueAtTime(75, now + 0.28);
-        gain.gain.setValueAtTime(0.18, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
-        osc.start(now); osc.stop(now + 0.3);
-      } else if (kind === "milestone") {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(523, now);
-        osc.frequency.setValueAtTime(659, now + 0.08);
-        osc.frequency.setValueAtTime(784, now + 0.16);
-        gain.gain.setValueAtTime(0.2, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.42);
-        osc.start(now); osc.stop(now + 0.42);
+    const duelId = params.get("duel_id") || "demo";
+    const initUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+    const currentUserId = initUser ? String(initUser.id) : "demo_p1";
+
+    // Sample questions used only when opening locally in demo mode
+    const DEMO_QUESTIONS = [
+      {
+        question: "Who was the first Chief Justice of the Himachal Pradesh High Court to be elevated as CJI?",
+        options: ["Justice M. H. Beg", "Justice R. S. Pathak", "Justice M. N. Venkatachaliah", "Justice H. R. Khanna"],
+        correctIdx: 0
+      },
+      {
+        question: "Where is the State Forensic Science Laboratory (SFSL) of Himachal Pradesh headquartered?",
+        options: ["Junga, Shimla", "Dharamshala", "Mandi", "Solan"],
+        correctIdx: 0
+      },
+      {
+        question: "Which seasonal festival in September marks the transition from the rainy season in HP?",
+        options: ["Minjar", "Sair", "Lavi", "Phulaich"],
+        correctIdx: 1
+      },
+      {
+        question: "Which ruler of Baghal shifted his capital from Arki during the Gurkha invasions?",
+        options: ["Raja Jagat Singh", "Raja Bhup Chand", "Raja Kishan Singh", "Raja Moti Singh"],
+        correctIdx: 1
+      },
+      {
+        question: "Which princely state was founded as an offshoot of the Kangra house by Raja Sibaran Chand?",
+        options: ["Jaswan", "Guler", "Siba", "Datarpur"],
+        correctIdx: 2
       }
-    } catch (e) {}
-  }
+    ];
 
-  // 15 Milestones with short 2025-2026 Current Affairs & Schemes questions
-  const MILESTONES = [
-    {
-      num: 1, name: "Base Camp Trail", alt: 2200, zone: 0, diff: "easy",
-      rewardTitle: "+50 COINS", rewardDesc: "Starter Compass activated",
-      coins: 50,
-      q: "Which HP scheme gives Rs 1,500/month to eligible women?",
-      opts: ["Pyari Behna Nidhi", "Sahara Yojana", "Ujjwala Yojana", "Mukhyamantri Awas"], ans: 0
-    },
-    {
-      num: 2, name: "Pine Suspension Bridge", alt: 2600, zone: 0, diff: "easy",
-      rewardTitle: "TRAIL LANTERN", rewardDesc: "Lantern glow upgraded",
-      coins: 60, upgrade: "lantern",
-      q: "Vridh Sukh-Dekhbhal Yojana (Dec 2026) supports which group?",
-      opts: ["School children", "Elderly care", "Farmers", "Tourists"], ans: 1
-    },
-    {
-      num: 3, name: "Orchard Valley", alt: 3000, zone: 0, diff: "easy",
-      rewardTitle: "50:50 HINT +1", rewardDesc: "Extra hint charge added",
-      coins: 70, bonus5050: 1,
-      q: "Which HP scheme provides free AYUSH tests and medicines?",
-      opts: ["Himcare", "Acharya Charak", "Ayushman Bharat", "Swasthya Sathi"], ans: 1
-    },
-    {
-      num: 4, name: "River Checkpoint", alt: 3400, zone: 0, diff: "easy",
-      rewardTitle: "CHECKPOINT REACHED", rewardDesc: "Zone 1 cleared! Choose an upgrade",
-      coins: 80, checkpoint: true,
-      q: "Khelo Himachal - Chitta Mukt Abhiyan targets which issue?",
-      opts: ["Air pollution", "Drug abuse", "Traffic jams", "Forest fires"], ans: 1
-    },
-    {
-      num: 5, name: "Foggy Hairpin", alt: 3800, zone: 1, diff: "medium",
-      rewardTitle: "WIND CLOAK", rewardDesc: "Speed aura equipped",
-      coins: 100, upgrade: "cloak",
-      q: "The PEHEL scheme (2026) in HP is designed for whom?",
-      opts: ["IT startups", "Pastoralists", "Hotel owners", "Apple exporters"], ans: 1
-    },
-    {
-      num: 6, name: "Slate Ridge", alt: 4200, zone: 1, diff: "medium",
-      rewardTitle: "SAFETY SHIELD", rewardDesc: "Blocks 1 wrong answer hit",
-      coins: 110, shield: 1,
-      q: "HP Apna Parivar Sukhi Parivar offers how much free power?",
-      opts: ["125 units/mo", "200 units/mo", "300 units/mo", "400 units/mo"], ans: 2
-    },
-    {
-      num: 7, name: "Windy Pass", alt: 4600, zone: 1, diff: "medium",
-      rewardTitle: "RANK: PATHFINDER", rewardDesc: "+150 Coins milestone bonus",
-      coins: 150,
-      q: "Rajiv Gandhi Swarozgar Start-up gives what e-taxi subsidy?",
-      opts: ["25% subsidy", "40% subsidy", "50% subsidy", "75% subsidy"], ans: 2
-    },
-    {
-      num: 8, name: "Sunset Outpost", alt: 5000, zone: 1, diff: "medium",
-      rewardTitle: "TIME FREEZE +1", rewardDesc: "Zone 2 cleared! Choose an upgrade",
-      coins: 160, bonusFreeze: 1, checkpoint: true,
-      q: "Sahara Yojana provides how much monthly aid for serious illness?",
-      opts: ["Rs 1,500", "Rs 2,000", "Rs 3,000", "Rs 5,000"], ans: 2
-    },
-    {
-      num: 9, name: "Stone Archway", alt: 5400, zone: 2, diff: "hard",
-      rewardTitle: "2x COIN MULTIPLIER", rewardDesc: "Rewards doubled for upper ridge",
-      coins: 180, mult: 2,
-      q: "Mission 32 Percent aims for 32% forest cover by which year?",
-      opts: ["2028", "2030", "2035", "2040"], ans: 1
-    },
-    {
-      num: 10, name: "Thunder Cliff", alt: 5800, zone: 2, diff: "hard",
-      rewardTitle: "SHIELD + HINT", rewardDesc: "Storm gear equipped",
-      coins: 200, shield: 1, bonus5050: 1,
-      q: "MAITRI portal (Dec 2026) handles which type of disputes?",
-      opts: ["Land records", "Child custody", "GST refunds", "Water sharing"], ans: 1
-    },
-    {
-      num: 11, name: "Snowline Gate", alt: 6150, zone: 2, diff: "hard",
-      rewardTitle: "FROST BOOTS", rewardDesc: "Glowing snow-grip aura unlocked",
-      coins: 220, upgrade: "boots",
-      q: "Sagarmala 2.0 (Dec 2026) received what approved outlay?",
-      opts: ["Rs 4,200 cr", "Rs 6,500 cr", "Rs 8,872.85 cr", "Rs 12,100 cr"], ans: 2
-    },
-    {
-      num: 12, name: "Blizzard Tunnel", alt: 6500, zone: 2, diff: "hard",
-      rewardTitle: "RANK: STORM RIDER", rewardDesc: "Zone 3 cleared! Choose final boost",
-      coins: 300, checkpoint: true,
-      q: "BHAVYA Rasayan Scheme plans how many chemical parks?",
-      opts: ["Two", "Three", "Five", "Seven"], ans: 1
-    },
-    {
-      num: 13, name: "Aurora Ledge", alt: 6850, zone: 3, diff: "expert",
-      rewardTitle: "OVERDRIVE AURA", rewardDesc: "Aurora energy surging forward",
-      coins: 350, bonusFreeze: 1,
-      q: "2026-27 HP MSP for natural-farming raw turmeric is?",
-      opts: ["Rs 90/kg", "Rs 120/kg", "Rs 150/kg", "Rs 180/kg"], ans: 2
-    },
-    {
-      num: 14, name: "Final Ice Stair", alt: 7150, zone: 3, diff: "expert",
-      rewardTitle: "PHOENIX CHARM", rewardDesc: "Auto-revives once on final push",
-      coins: 400, shield: 1,
-      q: "HP cow-milk procurement rate for 2026-27 was revised to?",
-      opts: ["Rs 45/litre", "Rs 51/litre", "Rs 61/litre", "Rs 68/litre"], ans: 2
-    },
-    {
-      num: 15, name: "Summit Temple", alt: 7500, zone: 3, diff: "expert",
-      rewardTitle: "SUMMIT CROWN", rewardDesc: "Jackpot chest unlocked!",
-      coins: 600,
-      q: "VISTAR Scheme 2026-31 transforms which national sector?",
-      opts: ["Railways", "Statistical systems", "Ports", "Primary schools"], ans: 1
+    // ================= State =================
+    let questions = [];
+    let qIndex = 0;
+    let p1Score = 0;
+    let p2Score = 0;
+    let locked = false;
+    let selectedIdx = null;
+    let timerId = null;
+    let timeLeft = ROUND_SECONDS;
+
+    // DOM Elements
+    const p1NameEl = document.getElementById("p1Name");
+    const p2NameEl = document.getElementById("p2Name");
+    const p1ScoreEl = document.getElementById("p1Score");
+    const p2ScoreEl = document.getElementById("p2Score");
+    const roundLabelEl = document.getElementById("roundLabel");
+    const timerTextEl = document.getElementById("timerText");
+    const timerFillEl = document.getElementById("timerFill");
+    const questionTextEl = document.getElementById("questionText");
+    const optionsGridEl = document.getElementById("optionsGrid");
+    const statusBarEl = document.getElementById("statusBar");
+    const gameViewEl = document.getElementById("gameView");
+    const resultViewEl = document.getElementById("resultView");
+    const resultTitleEl = document.getElementById("resultTitle");
+    const resultScoresEl = document.getElementById("resultScores");
+    const closeBtnEl = document.getElementById("closeBtn");
+
+    function updateScoresUI() {
+      p1ScoreEl.textContent = String(p1Score);
+      p2ScoreEl.textContent = String(p2Score);
     }
-  ];
 
-  // Climate zone visual palettes
-  const ZONES = [
-    { name: "Pine Gorge",    sky: 0x6f96b8, fog: 0x89a9c4, fogD: 0.016, light: 0xfff3d6, lightI: 1.45, amb: 0x6c88a3, ambI: 0.9,  ground: 0x3b4d3e, snowColor: 0xe2e8f0 },
-    { name: "Slate Ridge",   sky: 0xb8683a, fog: 0xc2774b, fogD: 0.018, light: 0xffb36b, lightI: 1.6,  amb: 0x734936, ambI: 0.85, ground: 0x4b4642, snowColor: 0xfed7aa },
-    { name: "Glacier Gate",  sky: 0x101c33, fog: 0x152542, fogD: 0.020, light: 0x8fb8ff, lightI: 1.2,  amb: 0x26395c, ambI: 0.8,  ground: 0x2c3b4f, snowColor: 0xe0f2fe },
-    { name: "Aurora Summit", sky: 0x0b1f2e, fog: 0x133344, fogD: 0.015, light: 0xffdfa0, lightI: 1.55, amb: 0x1e5c58, ambI: 0.95, ground: 0x465c69, snowColor: 0x99f6e4 }
-  ];
-
-  // Load saved progress
-  const STORAGE_KEY = "hp_expedition_save_v1";
-  let saveData = { bestAlt: 0, coins: 0 };
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) saveData = JSON.parse(raw);
-  } catch (e) {}
-  document.getElementById("best-alt").textContent = `${saveData.bestAlt.toLocaleString()} m`;
-  document.getElementById("saved-coins").textContent = saveData.coins.toLocaleString();
-
-  // Game state
-  const QUESTION_TIME_MS = 15000;
-  let state = {
-    active: false,
-    paused: false,
-    idx: 0,
-    hp: 3,
-    shields: 0,
-    coins: 0,
-    mult: 1,
-    hints5050: 1,
-    freezes: 1,
-    timeLeftMs: QUESTION_TIME_MS,
-    lastTick: 0,
-    speed: 0.0,
-    boostTimer: 0,
-    shakeTimer: 0,
-    lanternLevel: 1,
-    hasCloak: false,
-    hasBoots: false
-  };
-
-  // Three.js scene setup
-  const container = document.getElementById("canvas-container");
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(ZONES[0].sky);
-  scene.fog = new THREE.FogExp2(ZONES[0].fog, ZONES[0].fogD);
-
-  const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 180);
-  camera.position.set(0, 3.0, 6.2);
-  camera.lookAt(0, 1.6, -10);
-
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  container.appendChild(renderer.domElement);
-
-  const ambientLight = new THREE.AmbientLight(ZONES[0].amb, ZONES[0].ambI);
-  scene.add(ambientLight);
-
-  const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.78);
-  scene.add(hemiLight);
-
-  const dirLight = new THREE.DirectionalLight(ZONES[0].light, ZONES[0].lightI);
-  dirLight.position.set(12, 22, 10);
-  dirLight.castShadow = true;
-  scene.add(dirLight);
-
-  // Subtle aurora ribbons (visible in Zone 3)
-  const auroraGroup = new THREE.Group();
-  const auroraMat = new THREE.MeshBasicMaterial({
-    color: 0x2dd4bf, transparent: true, opacity: 0.0, side: THREE.DoubleSide
-  });
-  for (let i = 0; i < 3; i++) {
-    const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(45, 7, 12, 1), auroraMat);
-    ribbon.position.set((i - 1) * 14, 18 + i * 2.5, -55 - i * 8);
-    ribbon.rotation.z = (i - 1) * 0.14;
-    auroraGroup.add(ribbon);
-  }
-  scene.add(auroraGroup);
-
-  // Endless mountain trail plane
-  const trailMat = new THREE.MeshStandardMaterial({ color: ZONES[0].ground, roughness: 0.92, metalness: 0.05 });
-  const trail = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 160, 8, 24), trailMat);
-  trail.rotation.x = -Math.PI / 2;
-  trail.position.set(0, 0, -60);
-  trail.receiveShadow = true;
-  scene.add(trail);
-
-  // Layered rocky mountain slopes with snow caps (replaces dark pyramid cones)
-  const ridgeObjects = [];
-  const rockMat = new THREE.MeshStandardMaterial({
-    color: 0x4b5563,
-    roughness: 0.92,
-    metalness: 0.05,
-    flatShading: true
-  });
-  const snowCapMat = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0,
-    roughness: 0.78,
-    metalness: 0.04,
-    flatShading: true
-  });
-  const pineMat = new THREE.MeshStandardMaterial({ color: 0x204032, roughness: 0.9, flatShading: true });
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.9 });
-
-  function createMountainRidge(side) {
-    const group = new THREE.Group();
-
-    // Wide irregular rocky cliff base
-    const geo = new THREE.DodecahedronGeometry(4.2 + Math.random() * 2.5, 1);
-    const pos = geo.attributes.position;
-    for (let v = 0; v < pos.count; v++) {
-      const vx = pos.getX(v);
-      const vy = pos.getY(v);
-      const vz = pos.getZ(v);
-      const noise = Math.sin(vx * 1.7 + vz * 1.3) * 0.45;
-      pos.setXYZ(v, vx * 1.35 + noise, vy > 0 ? vy * 1.55 + noise : vy * 0.4, vz * 1.15);
-    }
-    geo.computeVertexNormals();
-
-    const rock = new THREE.Mesh(geo, rockMat);
-    rock.receiveShadow = true;
-    group.add(rock);
-
-    // Snow patch / cap on upper slope
-    const capGeo = new THREE.DodecahedronGeometry(2.4 + Math.random() * 1.1, 1);
-    const capPos = capGeo.attributes.position;
-    for (let v = 0; v < capPos.count; v++) {
-      capPos.setY(v, capPos.getY(v) * 0.6);
-    }
-    capGeo.computeVertexNormals();
-    const snowCap = new THREE.Mesh(capGeo, snowCapMat);
-    snowCap.position.set(side * -0.4, 4.4 + Math.random() * 1.2, 0);
-    group.add(snowCap);
-
-    return group;
-  }
-
-  for (let i = 0; i < 24; i++) {
-    const zPos = -i * 6.0;
-    [-1, 1].forEach((side) => {
-      const ridge = createMountainRidge(side);
-      ridge.position.set(side * (9.2 + Math.random() * 4.5), 0.2, zPos);
-      ridge.rotation.y = Math.random() * Math.PI;
-      scene.add(ridge);
-      ridgeObjects.push(ridge);
-
-      if (Math.random() > 0.3) {
-        const tree = new THREE.Group();
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 1.0, 6), trunkMat);
-        trunk.position.y = 0.5;
-        const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.2, 7), pineMat);
-        f1.position.y = 1.8;
-        const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.7, 7), pineMat);
-        f2.position.y = 2.8;
-        tree.add(trunk, f1, f2);
-        tree.position.set(side * (4.1 + Math.random() * 1.8), 0, zPos + (Math.random() - 0.5) * 2.5);
-        scene.add(tree);
-        ridgeObjects.push(tree);
+    async function loadMatch() {
+      if (duelId === "demo") {
+        p1NameEl.textContent = initUser ? initUser.first_name : "You";
+        p2NameEl.textContent = "Bot Rival";
+        questions = DEMO_QUESTIONS;
+        renderRound();
+        return;
       }
-    });
-  }
 
-  // Glowing Milestone Arch Gate ahead on the trail
-  const gateGroup = new THREE.Group();
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
-  const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 4.8, 0.85), stoneMat);
-  pillarL.position.set(-2.9, 2.4, 0);
-  const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.75, 4.8, 0.85), stoneMat);
-  pillarR.position.set(2.9, 2.4, 0);
-  const archTop = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.85, 1.0), stoneMat);
-  archTop.position.set(0, 4.9, 0);
-  const runeMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 });
-  const runeBar = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.16, 1.08), runeMat);
-  runeBar.position.set(0, 4.85, 0);
-  const gateGlow = new THREE.PointLight(0xfbbf24, 2.2, 16);
-  gateGlow.position.set(0, 3.2, 0);
-  gateGroup.add(pillarL, pillarR, archTop, runeBar, gateGlow);
-  gateGroup.position.set(0, 0, -28);
-  scene.add(gateGroup);
+      try {
+        const res = await fetch(`${WORKER_API_BASE}/miniapp/state?duel_id=${encodeURIComponent(duelId)}`);
+        if (!res.ok) throw new Error("Match not found");
+        const data = await res.json();
+        p1NameEl.textContent = data.p1Name || "Player 1";
+        p2NameEl.textContent = data.p2Name || "Player 2";
+        p1Score = Number(data.p1Score || 0);
+        p2Score = Number(data.p2Score || 0);
+        questions = Array.isArray(data.questions) && data.questions.length ? data.questions : DEMO_QUESTIONS;
+        updateScoresUI();
+        renderRound();
+      } catch (err) {
+        statusBarEl.textContent = "Could not load live match. Running demo preview.";
+        questions = DEMO_QUESTIONS;
+        renderRound();
+      }
+    }
 
-  // Player container anchored on trail for lights and upgrades
-  const playerRoot = new THREE.Group();
-  playerRoot.position.set(0, 0, 1.4);
-  scene.add(playerRoot);
+    function renderRound() {
+      if (qIndex >= questions.length) {
+        showResults();
+        return;
+      }
 
-  const lanternLight = new THREE.PointLight(0xffb74d, 1.6, 12);
-  lanternLight.position.set(0.35, 1.45, 0.65);
-  playerRoot.add(lanternLight);
+      locked = false;
+      selectedIdx = null;
+      timeLeft = ROUND_SECONDS;
 
-  const frostAura = new THREE.Mesh(
-    new THREE.RingGeometry(0.55, 0.95, 24),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0, side: THREE.DoubleSide })
-  );
-  frostAura.rotation.x = -Math.PI / 2;
-  frostAura.position.y = 0.04;
-  playerRoot.add(frostAura);
+      const q = questions[qIndex];
+      const qNum = qIndex + 1;
+      const isSuddenDeath = qNum > 5;
+      roundLabelEl.textContent = isSuddenDeath ? `Sudden Death #${qNum - 5}` : `Round ${qNum} / 5`;
+      questionTextEl.textContent = q.question;
+      statusBarEl.textContent = "Tap an option to lock in your answer.";
 
-  // Load real animated GLB character model from repository root
-  let mixer = null;
-  let activeAction = null;
-  let heroModel = null;
+      const letters = ["A", "B", "C", "D"];
+      optionsGridEl.innerHTML = "";
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.innerHTML = `<span class="key">${letters[idx]}</span><span>${optText}</span>`;
+        btn.addEventListener("click", () => selectOption(idx));
+        optionsGridEl.appendChild(btn);
+      });
 
-  const gltfLoader = new GLTFLoader();
-  gltfLoader.load(
-    "./hero.glb?v=" + Date.now(),
-    (gltf) => {
-      heroModel = gltf.scene;
+      startTimer();
+    }
 
-      heroModel.traverse((child) => {
-        if (child.isMesh) {
-          child.castShadow = true;
-          child.receiveShadow = true;
+    function startTimer() {
+      clearInterval(timerId);
+      timerFillEl.classList.remove("danger");
+      timerFillEl.style.width = "100%";
+      timerTextEl.textContent = `${timeLeft}s`;
+
+      timerId = setInterval(() => {
+        timeLeft -= 1;
+        const pct = Math.max(0, (timeLeft / ROUND_SECONDS) * 100);
+        timerFillEl.style.width = `${pct}%`;
+        timerTextEl.textContent = `${Math.max(0, timeLeft)}s`;
+
+        if (timeLeft <= 4) {
+          timerFillEl.classList.add("danger");
+        }
+
+        if (timeLeft <= 0) {
+          clearInterval(timerId);
+          finishRound();
+        }
+      }, 1000);
+    }
+
+    async function selectOption(idx) {
+      if (locked) return;
+      locked = true;
+      selectedIdx = idx;
+
+      if (tg && tg.HapticFeedback) {
+        tg.HapticFeedback.impactOccurred("light");
+      }
+
+      const buttons = optionsGridEl.querySelectorAll(".option-btn");
+      buttons.forEach((btn, i) => {
+        btn.disabled = true;
+        if (i === idx) btn.classList.add("selected");
+      });
+
+      statusBarEl.textContent = "Answer locked in. Waiting for timer...";
+
+      if (duelId !== "demo") {
+        try {
+          await fetch(`${WORKER_API_BASE}/miniapp/answer`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              duel_id: duelId,
+              user_id: currentUserId,
+              q_index: qIndex,
+              option_idx: idx
+            })
+          });
+        } catch (err) {
+          // Silently handle network hiccup during demo/testing
+        }
+      }
+
+      // In demo mode, reveal quickly instead of waiting the full countdown
+      if (duelId === "demo") {
+        clearInterval(timerId);
+        setTimeout(finishRound, 600);
+      }
+    }
+
+    function finishRound() {
+      const q = questions[qIndex];
+      const buttons = optionsGridEl.querySelectorAll(".option-btn");
+
+      buttons.forEach((btn, i) => {
+        btn.disabled = true;
+        btn.classList.remove("selected");
+        if (i === q.correctIdx) {
+          btn.classList.add("correct");
+        } else if (i === selectedIdx && selectedIdx !== q.correctIdx) {
+          btn.classList.add("wrong");
         }
       });
 
-      const box = new THREE.Box3().setFromObject(heroModel);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-
-      if (size.y > 0) {
-        const targetHeight = 2.15;
-        const scaleFactor = targetHeight / size.y;
-        heroModel.scale.setScalar(scaleFactor);
-
-        const scaledBox = new THREE.Box3().setFromObject(heroModel);
-        heroModel.position.set(
-          -center.x * scaleFactor,
-          -scaledBox.min.y,
-          -center.z * scaleFactor
-        );
-      }
-
-      // Face away from the camera toward the summit
-      heroModel.rotation.y = Math.PI;
-      playerRoot.add(heroModel);
-
-      if (gltf.animations && gltf.animations.length > 0) {
-        mixer = new THREE.AnimationMixer(heroModel);
-        const preferredClip =
-          gltf.animations.find((c) => /run/i.test(c.name)) ||
-          gltf.animations.find((c) => /walk/i.test(c.name)) ||
-          gltf.animations[0];
-
-        activeAction = mixer.clipAction(preferredClip);
-        activeAction.play();
-      }
-    },
-    undefined,
-    (error) => {
-      console.error("Failed to load hero.glb:", error);
-      showToast("MODEL LOAD ERROR", "Ensure hero.glb is uploaded to the repo root");
-    }
-  );
-
-  // Atmospheric particles (snow/mist/embers)
-  const particleCount = 160;
-  const pGeo = new THREE.BufferGeometry();
-  const pPos = new Float32Array(particleCount * 3);
-  for (let i = 0; i < particleCount; i++) {
-    pPos[i * 3] = (Math.random() - 0.5) * 26;
-    pPos[i * 3 + 1] = Math.random() * 12;
-    pPos[i * 3 + 2] = (Math.random() - 0.5) * 55 - 12;
-  }
-  pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-  const pMat = new THREE.PointsMaterial({ color: ZONES[0].snowColor, size: 0.14, transparent: true, opacity: 0.72 });
-  const particles = new THREE.Points(pGeo, pMat);
-  scene.add(particles);
-
-  function applyZoneVisuals(zoneIndex) {
-    const z = ZONES[zoneIndex];
-    scene.background.setHex(z.sky);
-    scene.fog.color.setHex(z.fog);
-    scene.fog.density = z.fogD;
-    dirLight.color.setHex(z.light);
-    dirLight.intensity = z.lightI;
-    ambientLight.color.setHex(z.amb);
-    ambientLight.intensity = z.ambI;
-    trailMat.color.setHex(z.ground);
-    pMat.color.setHex(z.snowColor);
-    auroraMat.opacity = zoneIndex === 3 ? 0.28 : 0.0;
-  }
-
-  function showToast(title, desc) {
-    const el = document.getElementById("reward-toast");
-    document.getElementById("reward-title").textContent = title;
-    document.getElementById("reward-desc").textContent = desc;
-    el.classList.add("show");
-    setTimeout(() => el.classList.remove("show"), 2200);
-  }
-
-  function flashFx(color) {
-    const el = document.getElementById("fx-flash");
-    el.style.background = color;
-    el.style.opacity = "1";
-    setTimeout(() => { el.style.opacity = "0"; }, 180);
-  }
-
-  function updateHUD() {
-    const m = MILESTONES[Math.min(state.idx, MILESTONES.length - 1)];
-    document.getElementById("milestone-pill").textContent = `M${m.num} / 15`;
-    document.getElementById("alt-pill").textContent = `${m.alt.toLocaleString()} m`;
-    document.getElementById("coin-pill").textContent = `${state.coins} 🪙`;
-    document.getElementById("stage-name").textContent = m.name;
-
-    const hearts = "❤️".repeat(Math.max(0, state.hp)) + (state.shields > 0 ? ` 🛡️${state.shields}` : "");
-    document.getElementById("hp-display").textContent = hearts || "0 HP";
-
-    document.getElementById("cnt-5050").textContent = state.hints5050;
-    document.getElementById("btn-5050").disabled = state.hints5050 <= 0 || state.paused;
-    document.getElementById("cnt-freeze").textContent = state.freezes;
-    document.getElementById("btn-freeze").disabled = state.freezes <= 0 || state.paused;
-
-    const db = document.getElementById("diff-badge");
-    db.textContent = m.diff.toUpperCase();
-    db.className = `diff-${m.diff}`;
-  }
-
-  function renderQuestion() {
-    const m = MILESTONES[state.idx];
-    applyZoneVisuals(m.zone);
-    state.timeLeftMs = QUESTION_TIME_MS;
-    state.lastTick = performance.now();
-    state.paused = false;
-
-    document.getElementById("question-text").textContent = `M${m.num}. ${m.q}`;
-    const grid = document.getElementById("options-grid");
-    grid.innerHTML = "";
-
-    m.opts.forEach((opt, i) => {
-      const btn = document.createElement("button");
-      btn.className = "opt-btn";
-      btn.textContent = opt;
-      btn.onclick = () => handleAnswer(i, btn);
-      grid.appendChild(btn);
-    });
-
-    updateHUD();
-  }
-
-  function useFiftyFifty() {
-    if (state.hints5050 <= 0 || state.paused) return;
-    state.hints5050 -= 1;
-    const ans = MILESTONES[state.idx].ans;
-    const btns = Array.from(document.querySelectorAll(".opt-btn"));
-    const wrongBtns = btns.filter((_, i) => i !== ans);
-    wrongBtns.sort(() => Math.random() - 0.5).slice(0, 2).forEach(b => b.classList.add("hidden"));
-    haptic("tap");
-    updateHUD();
-  }
-
-  function useTimeFreeze() {
-    if (state.freezes <= 0 || state.paused) return;
-    state.freezes -= 1;
-    state.timeLeftMs = Math.min(QUESTION_TIME_MS + 4000, state.timeLeftMs + 4000);
-    flashFx("radial-gradient(circle, rgba(56,189,248,0.28), transparent)");
-    showToast("TIME FREEZE", "+4 seconds added to oxygen timer");
-    haptic("tap");
-    updateHUD();
-  }
-
-  function handleAnswer(selectedIdx, clickedBtn) {
-    if (state.paused) return;
-    state.paused = true;
-    const m = MILESTONES[state.idx];
-    const btns = document.querySelectorAll(".opt-btn");
-    btns.forEach(b => { b.disabled = true; });
-
-    if (selectedIdx === m.ans) {
-      if (clickedBtn) clickedBtn.classList.add("correct");
-      playTone("milestone");
-      haptic("success");
-      flashFx("radial-gradient(circle, rgba(251,191,36,0.35), transparent)");
-      state.boostTimer = 1.15;
-
-      const gained = m.coins * state.mult;
-      state.coins += gained;
-      if (m.shield) state.shields += m.shield;
-      if (m.bonus5050) state.hints5050 += m.bonus5050;
-      if (m.bonusFreeze) state.freezes += m.bonusFreeze;
-      if (m.mult) state.mult = m.mult;
-      if (m.upgrade === "lantern") {
-        state.lanternLevel = 2;
-        lanternLight.intensity = 3.4;
-        lanternLight.distance = 22;
-      }
-      if (m.upgrade === "cloak") {
-        state.hasCloak = true;
-      }
-      if (m.upgrade === "boots") {
-        state.hasBoots = true;
-        frostAura.material.opacity = 0.65;
-      }
-
-      showToast(m.rewardTitle, `${m.rewardDesc} (+${gained} coins)`);
-      updateHUD();
-
-      setTimeout(() => {
-        if (m.num >= MILESTONES.length) {
-          finishRun(true);
-        } else if (m.checkpoint) {
-          showCheckpointChoice();
-        } else {
-          state.idx += 1;
-          gateGroup.position.z = -30;
-          renderQuestion();
-        }
-      }, 1050);
-    } else {
-      if (clickedBtn) clickedBtn.classList.add("wrong");
-      if (btns[m.ans]) btns[m.ans].classList.add("correct");
-      playTone("wrong");
-      haptic("error");
-      state.shakeTimer = 0.45;
-      flashFx("radial-gradient(circle, rgba(239,68,68,0.42), transparent)");
-
-      if (state.shields > 0) {
-        state.shields -= 1;
-        showToast("SHIELD BLOCKED", "Saved from rockslide damage!");
+      const playerCorrect = selectedIdx === q.correctIdx;
+      if (playerCorrect) {
+        p1Score += 1;
+        statusBarEl.textContent = "Correct! +1 point.";
+      } else if (selectedIdx === null) {
+        statusBarEl.textContent = "Time is up! No answer recorded.";
       } else {
-        state.hp -= 1;
-        showToast("HAZARD HIT", selectedIdx === -1 ? "Oxygen timer expired!" : "Wrong turn on ridge!");
+        statusBarEl.textContent = "Incorrect. Better luck next round.";
       }
 
-      updateHUD();
+      if (duelId === "demo") {
+        const botCorrect = qIndex !== 2;
+        if (botCorrect) p2Score += 1;
+      }
+
+      updateScoresUI();
 
       setTimeout(() => {
-        if (state.hp <= 0) {
-          finishRun(false);
-        } else {
-          state.idx += 1;
-          if (state.idx >= MILESTONES.length) {
-            finishRun(true);
-          } else {
-            gateGroup.position.z = -30;
-            renderQuestion();
-          }
-        }
-      }, 1150);
+        qIndex += 1;
+        renderRound();
+      }, 1500);
     }
-  }
 
-  function showCheckpointChoice() {
-    const ov = document.getElementById("overlay");
-    const card = document.getElementById("overlay-card");
-    ov.style.display = "flex";
-    card.innerHTML = `
-      <h1>CHECKPOINT REACHED</h1>
-      <p>Pick one tactical upgrade before climbing into the next harder zone:</p>
-      <div class="choice-grid">
-        <button class="choice-btn" onclick="pickUpgrade('shield')">🛡️ +1 SHIELD<small>Blocks 1 wrong hit</small></button>
-        <button class="choice-btn" onclick="pickUpgrade('tools')">🎯 HINT + FREEZE<small>+1 50:50 &amp; +4s</small></button>
-      </div>
-    `;
-  }
+    function showResults() {
+      clearInterval(timerId);
+      gameViewEl.classList.add("hidden");
+      resultViewEl.classList.remove("hidden");
 
-  function pickUpgrade(type) {
-    if (type === "shield") state.shields += 1;
-    else { state.hints5050 += 1; state.freezes += 1; }
-    document.getElementById("overlay").style.display = "none";
-    state.idx += 1;
-    gateGroup.position.z = -30;
-    renderQuestion();
-  }
-
-  function finishRun(won) {
-    state.active = false;
-    state.paused = true;
-    const finalAlt = MILESTONES[Math.min(state.idx, MILESTONES.length - 1)].alt;
-    saveData.bestAlt = Math.max(saveData.bestAlt, finalAlt);
-    saveData.coins += state.coins;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (e) {}
-
-    const ov = document.getElementById("overlay");
-    const card = document.getElementById("overlay-card");
-    ov.style.display = "flex";
-    card.innerHTML = `
-      <h1>${won ? "SUMMIT CONQUERED!" : "EXPEDITION ENDED"}</h1>
-      <p>${won ? `${playerName}, you reached the Summit Temple and claimed the Crown.` : `You pushed through to Milestone ${MILESTONES[Math.min(state.idx, 14)].num}. Climb again to beat your record.`}</p>
-      <div class="card-stats">
-        <div class="stat-box"><div class="val">${finalAlt.toLocaleString()} m</div><div class="lbl">Reached</div></div>
-        <div class="stat-box"><div class="val">+${state.coins}</div><div class="lbl">Coins</div></div>
-        <div class="stat-box"><div class="val">${saveData.bestAlt.toLocaleString()} m</div><div class="lbl">Best</div></div>
-      </div>
-      <button class="primary-btn" onclick="startExpedition()">CLIMB AGAIN</button>
-    `;
-  }
-
-  function startExpedition() {
-    document.getElementById("overlay").style.display = "none";
-    state.active = true;
-    state.paused = false;
-    state.idx = 0;
-    state.hp = 3;
-    state.shields = 0;
-    state.coins = 0;
-    state.mult = 1;
-    state.hints5050 = 1;
-    state.freezes = 1;
-    state.lanternLevel = 1;
-    state.hasCloak = false;
-    state.hasBoots = false;
-    lanternLight.intensity = 1.6;
-    frostAura.material.opacity = 0.0;
-    gateGroup.position.z = -30;
-    renderQuestion();
-  }
-
-  // Expose handlers for inline HTML onclick attributes
-  window.startExpedition = startExpedition;
-  window.useFiftyFifty = useFiftyFifty;
-  window.useTimeFreeze = useTimeFreeze;
-  window.pickUpgrade = pickUpgrade;
-
-  // Main animation loop
-  const clock = new THREE.Clock();
-  function animate() {
-    requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), 0.05);
-    const elapsed = clock.elapsedTime;
-
-    if (state.active && !state.paused) {
-      state.timeLeftMs -= dt * 1000;
-      const pct = Math.max(0, (state.timeLeftMs / QUESTION_TIME_MS) * 100);
-      document.getElementById("timer-fill").style.width = `${Math.min(100, pct)}%`;
-      document.getElementById("timer-sec").textContent = `${Math.ceil(Math.max(0, state.timeLeftMs) / 1000)}s`;
-
-      const targetFov = state.timeLeftMs < 5000 ? 52 : 58;
-      camera.fov += (targetFov - camera.fov) * 0.06;
-      camera.updateProjectionMatrix();
-
-      if (state.timeLeftMs <= 0) {
-        handleAnswer(-1, null);
+      const p1Won = p1Score > p2Score;
+      const tied = p1Score === p2Score;
+      if (tied) {
+        resultTitleEl.textContent = "Match Tied!";
+      } else if (p1Won) {
+        resultTitleEl.textContent = `${p1NameEl.textContent} Wins!`;
+      } else {
+        resultTitleEl.textContent = `${p2NameEl.textContent} Wins!`;
       }
+
+      resultScoresEl.textContent = `${p1NameEl.textContent} ${p1Score} – ${p2Score} ${p2NameEl.textContent}`;
     }
 
-    let targetSpeed = 4.2;
-    if (state.boostTimer > 0) {
-      state.boostTimer -= dt;
-      targetSpeed = 14.5;
-    } else if (!state.active) {
-      targetSpeed = 2.6;
-    }
-    state.speed += (targetSpeed - state.speed) * 0.08;
-
-    if (mixer) {
-      const animSpeed = state.boostTimer > 0 ? 1.55 : (state.active ? 1.05 : 0.72);
-      mixer.update(dt * animSpeed);
-    }
-
-    if (state.hasBoots) {
-      frostAura.rotation.z += dt * 1.8;
-    }
-
-    ridgeObjects.forEach((obj) => {
-      obj.position.z += state.speed * dt;
-      if (obj.position.z > 10) {
-        obj.position.z -= 144;
+    closeBtnEl.addEventListener("click", () => {
+      if (tg) {
+        tg.close();
+      } else {
+        qIndex = 0;
+        p1Score = 0;
+        p2Score = 0;
+        updateScoresUI();
+        resultViewEl.classList.add("hidden");
+        gameViewEl.classList.remove("hidden");
+        renderRound();
       }
     });
 
-    if (gateGroup.position.z < -8) {
-      gateGroup.position.z += (state.boostTimer > 0 ? state.speed * 1.4 : state.speed * 0.12) * dt;
-    }
-
-    const pos = pGeo.attributes.position.array;
-    for (let i = 0; i < particleCount; i++) {
-      pos[i * 3 + 1] -= (1.2 + state.speed * 0.12) * dt;
-      pos[i * 3 + 2] += (state.speed * 0.9) * dt;
-      if (pos[i * 3 + 1] < 0) pos[i * 3 + 1] = 11;
-      if (pos[i * 3 + 2] > 10) pos[i * 3 + 2] = -45;
-    }
-    pGeo.attributes.position.needsUpdate = true;
-
-    auroraGroup.children.forEach((r, i) => {
-      r.position.x = (i - 1) * 14 + Math.sin(elapsed * 0.4 + i) * 3;
-    });
-
-    let shakeX = 0, shakeY = 0;
-    if (state.shakeTimer > 0) {
-      state.shakeTimer -= dt;
-      shakeX = (Math.random() - 0.5) * 0.36;
-      shakeY = (Math.random() - 0.5) * 0.28;
-    }
-    camera.position.set(shakeX, 3.0 + shakeY, state.boostTimer > 0 ? 5.6 : 6.2);
-    camera.lookAt(0, 1.5, -10);
-
-    renderer.render(scene, camera);
-  }
-  animate();
-
-  window.addEventListener("resize", () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-</script>
+    loadMatch();
+  </script>
 </body>
 </html>
